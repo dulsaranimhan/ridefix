@@ -15,8 +15,10 @@ Architecture reference: **RideFix_Architecture_Design.pdf**. Short summary:
 | --------- | ----------------------------------------------------- | ----------- |
 | 1         | Inspect architecture PDF, list gaps                   | Done        |
 | 2         | Monorepo, shared TypeScript config, env example, docs | Done        |
-| 3         | App shells + six service shells with health endpoints | Next        |
-| 4-10      | See [docs/milestones.md](docs/milestones.md)          | Not started |
+| 3         | App shells + six service shells with health endpoints | Done        |
+| 4         | Docker Compose, Kong, and service databases           | Done        |
+| 5         | API contracts, event formats, ownership, transitions  | In progress |
+| 6-10      | See [docs/milestones.md](docs/milestones.md)          | See roadmap |
 
 ## Repository layout
 
@@ -32,7 +34,7 @@ docs/        architecture summary, decision log, open questions, milestones
 ## Tech stack
 
 - **Clients:** React Native + TypeScript (driver, provider), React + TypeScript (admin)
-- **Auth:** self-hosted auth service (planned; not in this repository yet)
+- **Auth:** Supabase Auth for the MVP; self-hosted auth migration is planned after Sprint 1 evaluation
 - **Gateway:** Kong Gateway (configuration only)
 - **Services:** six Node.js + TypeScript services, each with its own PostgreSQL database
   (PostGIS for Matching)
@@ -86,6 +88,7 @@ Run one workspace with a filter, for example `pnpm --filter request-service dev`
 ## Docs
 
 - [Architecture summary](docs/architecture.md)
+- [Driver app and shared API guide](docs/driver-app-and-shared-api.md)
 - [Decision log](docs/decisions.md)
 - [Open questions and data-ownership gaps](docs/open-questions.md)
 - [Milestones](docs/milestones.md)
