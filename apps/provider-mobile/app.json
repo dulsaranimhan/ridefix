@@ -7,7 +7,13 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "ios": { "bundleIdentifier": "lk.ridefix.provider", "supportsTablet": false },
+    "ios": {
+      "bundleIdentifier": "lk.ridefix.provider",
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "RideFix shares your location with the driver you are helping, and finds jobs near you."
+      }
+    },
     "android": {
       "package": "lk.ridefix.provider",
       "adaptiveIcon": {
@@ -16,6 +22,14 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       }
-    }
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "RideFix shares your location with the driver you are helping, and finds jobs near you."
+        }
+      ]
+    ]
   }
 }
