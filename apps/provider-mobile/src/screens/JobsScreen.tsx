@@ -4,6 +4,7 @@ import { ActivityIndicator, StyleSheet, Switch, Text, TextInput, View } from 're
 import { colors, fontSize, fontWeight } from '@ridefix/ui-tokens';
 import { Card, Muted, Screen } from '../components/Screen';
 import { PrimaryButton } from '../components/PrimaryButton';
+import { useLocationShare } from '../lib/location-share';
 import { getProvider } from '../lib/provider-identity';
 import { requestApi, type Bid, type RideRequest } from '../lib/request-api';
 
@@ -30,6 +31,13 @@ export function JobsScreen() {
   const [submittingBid, setSubmittingBid] = useState(false);
   const [myBids, setMyBids] = useState<Bid[]>([]);
   const [message, setMessage] = useState('');
+  const share = useLocationShare();
+  const { setOnline } = share;
+
+  // Online providers share their location so Matching can find them for nearby requests.
+  useEffect(() => {
+    setOnline(available);
+  }, [available, setOnline]);
 
   const loadJobsAndBids = useCallback(async () => {
     const provider = await getProvider();
@@ -189,6 +197,33 @@ export function JobsScreen() {
         </View>
       </Card>
 
+      {available && (
+        <Card>
+          <View style={styles.row}>
+            <View style={styles.availabilityInfo}>
+              <Text style={styles.cardTitle}>Location sharing</Text>
+              <Muted>
+                {share.lastSent
+                  ? `Sent ${share.lastSent.at.toLocaleTimeString()} (${share.lastSent.lat.toFixed(4)}, ${share.lastSent.lng.toFixed(4)})`
+                  : 'Starting…'}
+              </Muted>
+              {!!share.error && <Text style={styles.shareError}>{share.error}</Text>}
+            </View>
+          </View>
+          <View style={styles.row}>
+            <View style={styles.availabilityInfo}>
+              <Text style={styles.cardTitle}>Demo location</Text>
+              <Muted>For testing: start in Borella and drive to the job instead of using GPS.</Muted>
+            </View>
+            <Switch
+              value={share.demoMode}
+              onValueChange={share.setDemoMode}
+              trackColor={{ true: colors.primary, false: colors.textMuted }}
+            />
+          </View>
+        </Card>
+      )}
+
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Nearby Requests</Text>
         <Text style={styles.count}>{jobs.length} jobs</Text>
@@ -290,6 +325,12 @@ const styles = StyleSheet.create({
   availabilityInfo: {
     flex: 1,
   },
+  cardTitle: {
+    color: colors.text,
+    fontSize: fontSize.body,
+    fontWeight: fontWeight.semibold,
+  },
+  shareError: { color: colors.danger, fontSize: 13, marginTop: 4 },
   panelTitle: {
     color: colors.onPanel,
     fontSize: fontSize.subtitle,
