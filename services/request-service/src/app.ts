@@ -1,4 +1,10 @@
-import { createServiceApp, HttpError } from '@ridefix/service-kit';
+import {
+  actingUserId,
+  createServiceApp,
+  currentUser,
+  HttpError,
+  requireRole,
+} from '@ridefix/service-kit';
 import type { Request, Response } from 'express';
 import { pool } from './db';
 import { REQUEST_STATUSES, canTransitionRequestStatus } from './status-transitions';
@@ -57,6 +63,9 @@ const REQUEST_COLUMNS = `
 
 export function buildApp() {
   return createServiceApp({ name: SERVICE_NAME }, (app) => {
+    // Every /requests route needs a signed-in user (or AUTH_TRANSITION=true, see service-kit).
+    app.use('/requests', currentUser);
+
     app.post('/requests', async (req: Request, res: Response) => {
       const body = req.body as CreateRequestBody;
 
@@ -71,9 +80,7 @@ export function buildApp() {
         locationAddress,
       } = body ?? {};
 
-      if (typeof driverId !== 'string' || !UUID_PATTERN.test(driverId)) {
-        throw new HttpError(400, 'invalid_driver_id', 'A valid driverId UUID is required');
-      }
+      const actingDriverId = actingUserId(req, 'driver', driverId, 'driverId', 'invalid_driver_id');
 
       if (
         vehicleId !== undefined &&
@@ -177,7 +184,7 @@ export function buildApp() {
           created_at AS "createdAt",
           updated_at AS "updatedAt"`,
         [
-          driverId,
+          actingDriverId,
           vehicleId ?? null,
           typeof vehicleDescription === 'string' ? vehicleDescription.trim() || null : null,
           serviceType,
@@ -191,7 +198,8 @@ export function buildApp() {
       res.status(201).json({ request: result.rows[0] });
     });
 
-    app.get('/requests/open', async (_req: Request, res: Response) => {
+    app.get('/requests/open', async (req: Request, res: Response) => {
+      requireRole(req, 'provider', 'admin');
       const result = await pool.query(
         `SELECT ${REQUEST_COLUMNS}
          FROM requests
@@ -202,14 +210,13 @@ export function buildApp() {
     });
 
     app.get('/requests/assigned', async (req: Request, res: Response) => {
-      const providerId = req.query.providerId;
-      if (typeof providerId !== 'string' || !UUID_PATTERN.test(providerId)) {
-        throw new HttpError(
-          400,
-          'invalid_provider_id',
-          'A valid providerId query parameter is required',
-        );
-      }
+      const providerId = actingUserId(
+        req,
+        'provider',
+        req.query.providerId,
+        'providerId',
+        'invalid_provider_id',
+      );
 
       const result = await pool.query(
         `SELECT ${REQUEST_COLUMNS}
@@ -240,15 +247,13 @@ export function buildApp() {
     });
 
     app.get('/requests', async (req: Request, res: Response) => {
-      const driverId = req.query.driverId;
-
-      if (typeof driverId !== 'string' || !UUID_PATTERN.test(driverId)) {
-        throw new HttpError(
-          400,
-          'invalid_driver_id',
-          'A valid driverId query parameter is required',
-        );
-      }
+      const driverId = actingUserId(
+        req,
+        'driver',
+        req.query.driverId,
+        'driverId',
+        'invalid_driver_id',
+      );
 
       const result = await pool.query(
         `SELECT ${REQUEST_COLUMNS}
@@ -261,7 +266,10 @@ export function buildApp() {
       res.status(200).json({ requests: result.rows });
     });
 
+    // Called by bidding-service when a driver accepts a bid, with that driver's token.
     app.post('/requests/:id/accept', async (req: Request, res: Response) => {
+      requireRole(req, 'driver');
+      const ownerId = req.user?.id ?? null;
       const { id } = req.params;
       const { providerId } = (req.body ?? {}) as ProviderRequestBody;
       if (typeof id !== 'string' || !UUID_PATTERN.test(id)) {
@@ -275,13 +283,20 @@ export function buildApp() {
         `UPDATE requests
          SET provider_id = $2, status = 'Booked', updated_at = NOW()
          WHERE id = $1 AND status = 'Open for bids' AND provider_id IS NULL
+           AND ($3::uuid IS NULL OR driver_id = $3)
          RETURNING ${REQUEST_COLUMNS}`,
-        [id, providerId],
+        [id, providerId, ownerId],
       );
       if (result.rows.length === 0) {
-        const existing = await pool.query('SELECT id FROM requests WHERE id = $1', [id]);
+        const existing = await pool.query(
+          'SELECT driver_id AS "driverId" FROM requests WHERE id = $1',
+          [id],
+        );
         if (existing.rows.length === 0) {
           throw new HttpError(404, 'request_not_found', 'Request not found');
+        }
+        if (ownerId && existing.rows[0].driverId !== ownerId) {
+          throw new HttpError(403, 'not_request_owner', 'This request belongs to another driver');
         }
         throw new HttpError(409, 'request_already_taken', 'This request has already been accepted');
       }
@@ -290,13 +305,18 @@ export function buildApp() {
 
     app.patch('/requests/:id/status', async (req: Request, res: Response) => {
       const { id } = req.params;
-      const { providerId, status } = (req.body ?? {}) as ProviderRequestBody;
+      const body = (req.body ?? {}) as ProviderRequestBody;
+      const { status } = body;
       if (typeof id !== 'string' || !UUID_PATTERN.test(id)) {
         throw new HttpError(400, 'invalid_request_id', 'A valid request ID UUID is required');
       }
-      if (typeof providerId !== 'string' || !UUID_PATTERN.test(providerId)) {
-        throw new HttpError(400, 'invalid_provider_id', 'A valid providerId UUID is required');
-      }
+      const providerId = actingUserId(
+        req,
+        'provider',
+        body.providerId,
+        'providerId',
+        'invalid_provider_id',
+      );
       if (typeof status !== 'string' || !Object.hasOwn(PROVIDER_STATUS_PREDECESSOR, status)) {
         throw new HttpError(
           400,
@@ -336,6 +356,9 @@ export function buildApp() {
     });
 
     app.post('/requests/:id/cancel', async (req: Request, res: Response) => {
+      requireRole(req, 'driver', 'admin');
+      // A driver may cancel only their own request. Admins (and transition-mode calls) may cancel any.
+      const ownerId = req.user?.role === 'driver' ? req.user.id : null;
       const { id } = req.params;
 
       if (typeof id !== 'string' || !UUID_PATTERN.test(id)) {
@@ -348,6 +371,7 @@ export function buildApp() {
              updated_at = NOW()
          WHERE id = $1
            AND status = ANY($2::varchar[])
+           AND ($3::uuid IS NULL OR driver_id = $3)
          RETURNING
            id,
            driver_id AS "driverId",
@@ -362,13 +386,23 @@ export function buildApp() {
            status,
            created_at AS "createdAt",
            updated_at AS "updatedAt"`,
-        [id, REQUEST_STATUSES.filter((status) => canTransitionRequestStatus(status, 'Cancelled'))],
+        [
+          id,
+          REQUEST_STATUSES.filter((status) => canTransitionRequestStatus(status, 'Cancelled')),
+          ownerId,
+        ],
       );
 
       if (result.rows.length === 0) {
-        const existing = await pool.query('SELECT status FROM requests WHERE id = $1', [id]);
+        const existing = await pool.query(
+          'SELECT status, driver_id AS "driverId" FROM requests WHERE id = $1',
+          [id],
+        );
         if (existing.rows.length === 0) {
           throw new HttpError(404, 'request_not_found', 'Request not found');
+        }
+        if (ownerId && existing.rows[0].driverId !== ownerId) {
+          throw new HttpError(403, 'not_request_owner', 'This request belongs to another driver');
         }
         const currentStatus = existing.rows[0].status;
         throw new HttpError(
