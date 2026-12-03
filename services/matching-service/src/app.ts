@@ -1,5 +1,6 @@
 import { createServiceApp, HttpError } from '@ridefix/service-kit';
 import { pool } from './db';
+import { listMatches, matchRequest } from './matches';
 import { findNearbyProviders, parseNearbyQuery } from './nearby';
 
 export const SERVICE_NAME = 'matching-service';
@@ -19,6 +20,13 @@ const AVAILABILITY_COLUMNS = `
   provider_id AS "providerId",
   is_available AS "isAvailable",
   updated_at AS "updatedAt"`;
+
+function requireUuid(value: unknown, code: string, label: string): string {
+  if (typeof value !== 'string' || !UUID_PATTERN.test(value)) {
+    throw new HttpError(400, code, `A valid ${label} UUID is required`);
+  }
+  return value;
+}
 
 function requireProviderId(value: unknown): string {
   if (typeof value !== 'string' || !UUID_PATTERN.test(value)) {
@@ -64,6 +72,25 @@ export function buildApp() {
       const query = parseNearbyQuery(req.query);
       const providers = await findNearbyProviders(query);
       res.json({ radiusKm: query.radiusKm, providers });
+    });
+
+    // Request Service calls this right after a driver creates a request.
+    // Body: { lat, lng, radiusKm? }. Answers with the providers it matched, nearest first.
+    app.post('/matching/requests/:requestId/matches', async (req, res) => {
+      const requestId = requireUuid(req.params.requestId, 'invalid_request_id', 'request ID');
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const near = parseNearbyQuery({
+        lat: body.lat === undefined ? undefined : String(body.lat),
+        lng: body.lng === undefined ? undefined : String(body.lng),
+        radiusKm: body.radiusKm === undefined ? undefined : String(body.radiusKm),
+      });
+      const matches = await matchRequest(requestId, near);
+      res.status(201).json({ requestId, matches });
+    });
+
+    app.get('/matching/requests/:requestId/matches', async (req, res) => {
+      const requestId = requireUuid(req.params.requestId, 'invalid_request_id', 'request ID');
+      res.json({ requestId, matches: await listMatches(requestId) });
     });
 
     app.get('/matching/route', async (req, res, next) => {
