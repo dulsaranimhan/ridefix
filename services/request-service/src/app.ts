@@ -62,6 +62,17 @@ const REQUEST_COLUMNS = `
   created_at AS "createdAt",
   updated_at AS "updatedAt"`;
 
+/** The provider whose open-job list to filter, or null to show all open requests. */
+function openListProviderId(req: Request): string | null {
+  if (req.user) return req.user.role === 'provider' ? req.user.id : null;
+  const claimed = req.query.providerId;
+  if (claimed === undefined) return null;
+  if (typeof claimed !== 'string' || !UUID_PATTERN.test(claimed)) {
+    throw new HttpError(400, 'invalid_provider_id', 'providerId must be a valid UUID');
+  }
+  return claimed;
+}
+
 export function buildApp() {
   return createServiceApp({ name: SERVICE_NAME }, (app) => {
     // Every /requests route needs a signed-in user (or AUTH_TRANSITION=true, see service-kit).
@@ -209,11 +220,20 @@ export function buildApp() {
 
     app.get('/requests/open', async (req: Request, res: Response) => {
       requireRole(req, 'provider', 'admin');
+
+      // A provider sees only the requests Matching matched to them (nearby when created).
+      // Admins, and providers in AUTH_TRANSITION mode who send no ID yet, still see every one.
+      const providerId = openListProviderId(req);
       const result = await pool.query(
         `SELECT ${REQUEST_COLUMNS}
          FROM requests
          WHERE status = 'Open for bids' AND provider_id IS NULL
+           AND ($1::uuid IS NULL OR EXISTS (
+             SELECT 1 FROM request_matches m
+              WHERE m.request_id = requests.id AND m.provider_id = $1::uuid
+           ))
          ORDER BY created_at ASC`,
+        [providerId],
       );
       res.status(200).json({ requests: result.rows });
     });
