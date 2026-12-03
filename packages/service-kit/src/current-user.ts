@@ -74,11 +74,11 @@ export function currentUser(req: Request, res: Response, next: NextFunction): vo
 }
 
 /** Signs a RideFix token. auth-service has its own copy; services use this in tests. */
-export function signUserToken(user: CurrentUser, secret: string, expiresIn = '1h'): string {
+export function signUserToken(user: CurrentUser, secret: string, expiresInSeconds = 3600): string {
   return jwt.sign({ role: user.role }, secret, {
     algorithm: 'HS256',
     issuer: JWT_ISSUER,
     subject: user.id,
-    expiresIn,
-  } as jwt.SignOptions);
+    expiresIn: expiresInSeconds,
+  });
 }
