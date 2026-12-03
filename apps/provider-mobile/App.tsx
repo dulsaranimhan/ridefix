@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { Session } from '@supabase/supabase-js';
 
 import { colors } from '@ridefix/ui-tokens';
+import { LocationShareProvider } from './src/lib/location-share';
 import { supabase } from './src/lib/supabase';
 
 import { ActiveJobScreen } from './src/screens/ActiveJobScreen';
@@ -97,7 +98,9 @@ export default function App() {
             <ActivityIndicator size="large" color={colors.accent} />
           </View>
         ) : session ? (
-          <ProviderTabs />
+          <LocationShareProvider>
+            <ProviderTabs />
+          </LocationShareProvider>
         ) : showRegister ? (
           <RegisterScreen onLogin={() => setShowRegister(false)} />
         ) : (
