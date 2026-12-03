@@ -3,5 +3,7 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   plugins: [react()],
-  server: { port: 5173 },
+  // Kong's local CORS allowlist includes this origin. Fail clearly instead of
+  // silently selecting another port that the browser cannot call.
+  server: { port: 5173, strictPort: true },
 });
