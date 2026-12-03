@@ -7,6 +7,7 @@ import {
 } from '@ridefix/service-kit';
 import type { Request, Response } from 'express';
 import { pool } from './db';
+import { matchNearbyProviders } from './matching-client';
 import { REQUEST_STATUSES, canTransitionRequestStatus } from './status-transitions';
 
 export const SERVICE_NAME = 'request-service';
@@ -195,7 +196,15 @@ export function buildApp() {
         ],
       );
 
-      res.status(201).json({ request: result.rows[0] });
+      const created = result.rows[0] as { id: string };
+      // null = Matching was down; the request still exists and can be matched again later.
+      const matchedProviders = await matchNearbyProviders(
+        created.id,
+        locationLatitude,
+        locationLongitude,
+      );
+
+      res.status(201).json({ request: created, matchedProviders });
     });
 
     app.get('/requests/open', async (req: Request, res: Response) => {

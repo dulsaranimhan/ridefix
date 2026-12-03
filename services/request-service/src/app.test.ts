@@ -2,6 +2,8 @@ import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { buildApp, SERVICE_NAME } from './app';
 
+jest.mock('./matching-client', () => ({ matchNearbyProviders: jest.fn().mockResolvedValue(2) }));
+
 jest.mock('./db', () => ({
   pool: {
     query: jest.fn(),
