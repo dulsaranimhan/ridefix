@@ -11,6 +11,11 @@ export interface CurrentUser {
 /** Must match the issuer auth-service signs with (and Kong's consumer key). */
 export const JWT_ISSUER = 'ridefix';
 
+/** True while apps without tokens are still allowed (AUTH_TRANSITION=true). */
+export function authTransitionEnabled(): boolean {
+  return process.env.AUTH_TRANSITION === 'true';
+}
+
 function isUserRole(role: unknown): role is UserRole {
   return role === 'driver' || role === 'provider' || role === 'admin';
 }
@@ -37,8 +42,10 @@ export function verifyUserToken(token: string, secret: string): CurrentUser | nu
  * JWT_SECRET. Kong will also check it at the gateway, but each service checks it again so a
  * request that skips Kong cannot pretend to be someone else.
  *
- * Transition only: when ALLOW_DEV_HEADERS=true and no token is sent, the old X-User-Id and
- * X-User-Role headers are still accepted. Remove this once every app sends tokens.
+ * Transition only (AUTH_TRANSITION=true): a request without a token is still let through, so
+ * apps that do not send tokens yet keep working. `req.user` is then taken from the old X-User-Id
+ * and X-User-Role headers, or left empty so the route falls back to the driverId/providerId it
+ * was sent (see actingUserId). Switch it off once every app sends tokens.
  */
 export function currentUser(req: Request, res: Response, next: NextFunction): void {
   const authorization = req.header('authorization');
@@ -60,14 +67,12 @@ export function currentUser(req: Request, res: Response, next: NextFunction): vo
     return;
   }
 
-  if (process.env.ALLOW_DEV_HEADERS === 'true') {
+  if (authTransitionEnabled()) {
     const userId = req.header('x-user-id');
     const userRole = req.header('x-user-role');
-    if (userId && isUserRole(userRole)) {
-      req.user = { id: userId, role: userRole };
-      next();
-      return;
-    }
+    if (userId && isUserRole(userRole)) req.user = { id: userId, role: userRole };
+    next();
+    return;
   }
 
   reject(res, 'missing_token', 'Authorization: Bearer <token> is required');

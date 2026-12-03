@@ -27,8 +27,9 @@ x-service: &service
     AUTH_SERVICE_URL: http://auth-service:4007
     # Every service verifies login tokens with this secret (service-kit currentUser).
     JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
-    # Transition only: also accept X-User-Id / X-User-Role headers when no token is sent.
-    ALLOW_DEV_HEADERS: ${ALLOW_DEV_HEADERS:-false}
+    # Transition only: true = requests without a token still work (old driverId/providerId fields),
+    # until the Provider app sends tokens. Set to false in .env to require login everywhere.
+    AUTH_TRANSITION: ${AUTH_TRANSITION:-true}
   healthcheck:
     test: ['CMD-SHELL', 'wget -qO- http://localhost:$$PORT/health || exit 1']
     interval: 10s

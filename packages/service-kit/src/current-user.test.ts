@@ -29,7 +29,7 @@ describe('currentUser middleware', () => {
 
   beforeEach(() => {
     process.env = { ...env, JWT_SECRET: SECRET };
-    delete process.env.ALLOW_DEV_HEADERS;
+    delete process.env.AUTH_TRANSITION;
   });
 
   afterAll(() => {
@@ -84,7 +84,7 @@ describe('currentUser middleware', () => {
     expect(res.status).toBe(500);
   });
 
-  it('ignores X-User-Id headers unless ALLOW_DEV_HEADERS=true', async () => {
+  it('ignores X-User-Id headers unless AUTH_TRANSITION=true', async () => {
     const res = await request(buildApp())
       .get('/test')
       .set('X-User-Id', 'driver1')
@@ -93,8 +93,8 @@ describe('currentUser middleware', () => {
     expect(res.status).toBe(401);
   });
 
-  it('accepts X-User-Id headers when ALLOW_DEV_HEADERS=true', async () => {
-    process.env.ALLOW_DEV_HEADERS = 'true';
+  it('accepts X-User-Id headers when AUTH_TRANSITION=true', async () => {
+    process.env.AUTH_TRANSITION = 'true';
 
     const res = await request(buildApp())
       .get('/test')
@@ -105,8 +105,17 @@ describe('currentUser middleware', () => {
     expect(res.body.user).toEqual({ id: 'driver1', role: 'driver' });
   });
 
+  it('lets a request without a token through, with no user, when AUTH_TRANSITION=true', async () => {
+    process.env.AUTH_TRANSITION = 'true';
+
+    const res = await request(buildApp()).get('/test');
+
+    expect(res.status).toBe(200);
+    expect(res.body.user).toBeUndefined();
+  });
+
   it('prefers a bad token over dev headers', async () => {
-    process.env.ALLOW_DEV_HEADERS = 'true';
+    process.env.AUTH_TRANSITION = 'true';
 
     const res = await request(buildApp())
       .get('/test')
