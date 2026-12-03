@@ -1,3 +1,4 @@
+import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { buildApp, SERVICE_NAME } from './app';
 
@@ -21,9 +22,10 @@ const validRequest = {
   locationAddress: 'Galle, Sri Lanka',
 };
 
-describe(SERVICE_NAME, () => {
+describe(`${SERVICE_NAME} in AUTH_TRANSITION mode (no token, IDs sent by the app)`, () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    process.env.AUTH_TRANSITION = 'true';
   });
 
   it('GET /health returns ok', async () => {
@@ -195,5 +197,161 @@ describe(SERVICE_NAME, () => {
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('request_cannot_be_cancelled');
     expect(mockQuery).toHaveBeenCalledTimes(2);
+  });
+});
+
+const JWT_SECRET = 'test-secret-that-is-at-least-32-characters-long';
+const DRIVER_ID = validRequest.driverId;
+const OTHER_DRIVER_ID = '750e8400-e29b-41d4-a716-446655440000';
+const PROVIDER_ID = '850e8400-e29b-41d4-a716-446655440000';
+const REQUEST_ID = '650e8400-e29b-41d4-a716-446655440000';
+
+function bearer(id: string, role: 'driver' | 'provider' | 'admin') {
+  const token = jwt.sign({ role }, JWT_SECRET, {
+    algorithm: 'HS256',
+    issuer: 'ridefix',
+    subject: id,
+    expiresIn: '1h',
+  });
+  return `Bearer ${token}`;
+}
+
+describe(`${SERVICE_NAME} with login tokens`, () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    delete process.env.AUTH_TRANSITION;
+    process.env.JWT_SECRET = JWT_SECRET;
+  });
+
+  it('refuses a request without a token', async () => {
+    const res = await request(buildApp()).post('/requests').send(validRequest);
+
+    expect(res.status).toBe(401);
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
+  it('keeps /health public', async () => {
+    const res = await request(buildApp()).get('/health');
+    expect(res.status).toBe(200);
+  });
+
+  it('creates a request for the driver in the token', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [{ id: REQUEST_ID, status: 'Open for bids' }] });
+    const { driverId: _driverId, ...body } = validRequest;
+
+    const res = await request(buildApp())
+      .post('/requests')
+      .set('Authorization', bearer(DRIVER_ID, 'driver'))
+      .send(body);
+
+    expect(res.status).toBe(201);
+    expect(mockQuery.mock.calls[0][1][0]).toBe(DRIVER_ID);
+  });
+
+  it('refuses a driverId that is not the signed-in driver', async () => {
+    const res = await request(buildApp())
+      .post('/requests')
+      .set('Authorization', bearer(OTHER_DRIVER_ID, 'driver'))
+      .send(validRequest);
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('user_mismatch');
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
+  it('refuses a provider creating a request', async () => {
+    const res = await request(buildApp())
+      .post('/requests')
+      .set('Authorization', bearer(PROVIDER_ID, 'provider'))
+      .send(validRequest);
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('forbidden_role');
+  });
+
+  it('lists only the signed-in driver’s requests', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [] });
+
+    const res = await request(buildApp())
+      .get('/requests')
+      .set('Authorization', bearer(DRIVER_ID, 'driver'));
+
+    expect(res.status).toBe(200);
+    expect(mockQuery.mock.calls[0][1]).toEqual([DRIVER_ID]);
+  });
+
+  it('shows open requests to providers but not to drivers', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [] });
+
+    const provider = await request(buildApp())
+      .get('/requests/open')
+      .set('Authorization', bearer(PROVIDER_ID, 'provider'));
+    const driver = await request(buildApp())
+      .get('/requests/open')
+      .set('Authorization', bearer(DRIVER_ID, 'driver'));
+
+    expect(provider.status).toBe(200);
+    expect(driver.status).toBe(403);
+  });
+
+  it('lists a provider’s assigned jobs from the token', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [] });
+
+    const res = await request(buildApp())
+      .get('/requests/assigned')
+      .set('Authorization', bearer(PROVIDER_ID, 'provider'));
+
+    expect(res.status).toBe(200);
+    expect(mockQuery.mock.calls[0][1][0]).toBe(PROVIDER_ID);
+  });
+
+  it('cancels only the driver’s own request', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [{ id: REQUEST_ID, status: 'Cancelled' }] });
+
+    const res = await request(buildApp())
+      .post(`/requests/${REQUEST_ID}/cancel`)
+      .set('Authorization', bearer(DRIVER_ID, 'driver'));
+
+    expect(res.status).toBe(200);
+    expect(mockQuery.mock.calls[0][1][2]).toBe(DRIVER_ID);
+  });
+
+  it('returns 403 when a driver cancels someone else’s request', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ status: 'Open for bids', driverId: DRIVER_ID }] });
+
+    const res = await request(buildApp())
+      .post(`/requests/${REQUEST_ID}/cancel`)
+      .set('Authorization', bearer(OTHER_DRIVER_ID, 'driver'));
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('not_request_owner');
+  });
+
+  it('books a request only for the driver who owns it', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ driverId: DRIVER_ID }] });
+
+    const res = await request(buildApp())
+      .post(`/requests/${REQUEST_ID}/accept`)
+      .set('Authorization', bearer(OTHER_DRIVER_ID, 'driver'))
+      .send({ providerId: PROVIDER_ID });
+
+    expect(res.status).toBe(403);
+    expect(mockQuery.mock.calls[0][1]).toEqual([REQUEST_ID, PROVIDER_ID, OTHER_DRIVER_ID]);
+  });
+
+  it('lets a provider move only their own job forward', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [{ id: REQUEST_ID, status: 'On the way' }] });
+
+    const res = await request(buildApp())
+      .patch(`/requests/${REQUEST_ID}/status`)
+      .set('Authorization', bearer(PROVIDER_ID, 'provider'))
+      .send({ status: 'On the way' });
+
+    expect(res.status).toBe(200);
+    expect(mockQuery.mock.calls[0][1][1]).toBe(PROVIDER_ID);
   });
 });
