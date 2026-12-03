@@ -50,7 +50,8 @@ function reply(ack: unknown): Ack {
  *
  * - Driver: `track:join { requestId }` to start receiving `location` events for that request,
  *   `track:leave { requestId }` to stop.
- * - Provider: `location:update { requestId, lat, lng, heading?, speed? }` every few seconds.
+ * - Provider: `location:update { requestId?, lat, lng, heading?, speed? }` every few seconds.
+ *   Without a requestId (online, no job yet) the location is saved but sent to nobody.
  *
  * Not checked yet: that the provider is the one assigned to the request, and that the driver owns
  * it. That needs Request Service and is added with the live tracking screen (Step 7).
@@ -104,7 +105,8 @@ export function attachSocketServer(httpServer: HttpServer, options: TrackingOpti
         return reply(ack)({ ok: false, error: 'location_not_saved' });
       }
 
-      socket.to(roomFor(update.requestId)).emit('location', update);
+      // No job yet: the location is only saved (for nearby matching), nobody is watching it live.
+      if (update.requestId) socket.to(roomFor(update.requestId)).emit('location', update);
       reply(ack)({ ok: true });
     });
   });

@@ -27,7 +27,7 @@ export async function saveLocation(update: LocationUpdate): Promise<void> {
        updated_at = EXCLUDED.updated_at`,
     [
       update.providerId,
-      update.requestId,
+      update.requestId ?? null,
       update.lat,
       update.lng,
       update.heading ?? null,

@@ -111,6 +111,18 @@ describe('tracking socket server', () => {
     expect(got).toBe(false);
   });
 
+  it('saves a location without a requestId but sends it to nobody', async () => {
+    const saved: LocationUpdate[] = [];
+    await start({ onLocation: (update) => void saved.push(update) });
+    const provider = client({ token: token(providerId, 'provider') });
+    await connected(provider);
+
+    const ack = await provider.emitWithAck('location:update', { lat: 6.9, lng: 79.8 });
+
+    expect(ack).toEqual({ ok: true });
+    expect(saved).toEqual([expect.objectContaining({ providerId, requestId: undefined })]);
+  });
+
   it('only lets providers send locations', async () => {
     await start();
     const driver = client({ token: token(driverId, 'driver') });
