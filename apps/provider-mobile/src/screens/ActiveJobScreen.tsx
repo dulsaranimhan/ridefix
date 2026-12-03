@@ -3,6 +3,7 @@ import { ActivityIndicator, StyleSheet, Text } from 'react-native';
 import { colors, fontSize, fontWeight, spacing } from '@ridefix/ui-tokens';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { Card, Muted, Screen } from '../components/Screen';
+import { useLocationShare } from '../lib/location-share';
 import { getProvider } from '../lib/provider-identity';
 import { requestApi, type RideRequest, type RequestStatus } from '../lib/request-api';
 
@@ -11,6 +12,15 @@ export function ActiveJobScreen() {
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
   const [message, setMessage] = useState('');
+  const { setActiveJob } = useLocationShare();
+
+  // While driving to or working on a job, the location goes live to that job's driver.
+  useEffect(() => {
+    const live = job && ['Booked', 'On the way', 'In progress'].includes(job.status);
+    setActiveJob(
+      live ? { requestId: job.id, lat: job.locationLatitude, lng: job.locationLongitude } : null,
+    );
+  }, [job, setActiveJob]);
 
   const loadJob = useCallback(async () => {
     try {
