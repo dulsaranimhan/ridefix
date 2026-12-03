@@ -32,6 +32,7 @@ type ServiceRequest = {
   location: string;
   description: string;
   createdAt: string;
+  createdAtIso: string;
   status: RequestStatus;
   bids: Bid[];
   driverId: string;
@@ -40,7 +41,7 @@ type ServiceRequest = {
 type ApiRequest = { id: string; driverId: string; providerId: string | null; vehicleId: string | null; vehicleDescription: string | null; serviceType: string; problemDescription: string; locationLatitude: number; locationLongitude: number; locationAddress: string | null; status: RequestStatus; createdAt: string; updatedAt: string };
 type ApiBid = { id: string; requestId: string; providerId: string; providerName: string; priceLkr: number; etaMinutes: number; note: string | null; status: BidStatus; createdAt: string };
 const BID_STATUSES: BidStatus[] = ['Submitted', 'Accepted', 'Rejected', 'Expired', 'Withdrawn'];
-type AdminData = { requests: ServiceRequest[]; loading: boolean; error: string; refresh: () => void };
+type AdminData = { requests: ServiceRequest[]; onlineProviders: number | null; loading: boolean; error: string; refresh: () => void };
 const AdminDataContext = createContext<AdminData | null>(null);
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/+$/, '');
 
@@ -70,6 +71,7 @@ function mapData(apiRequests: ApiRequest[], apiBids: ApiBid[]): ServiceRequest[]
     location: request.locationAddress || `${request.locationLatitude.toFixed(4)}, ${request.locationLongitude.toFixed(4)}`,
     description: request.problemDescription,
     createdAt: formatDate(request.createdAt),
+    createdAtIso: request.createdAt,
     status: request.status,
     bids: bidsByRequest.get(request.id) ?? [],
   }));
@@ -77,6 +79,7 @@ function mapData(apiRequests: ApiRequest[], apiBids: ApiBid[]): ServiceRequest[]
 
 function AdminDataProvider({ children }: { children: ReactNode }) {
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
+  const [onlineProviders, setOnlineProviders] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refreshToken, setRefreshToken] = useState(0);
@@ -96,6 +99,11 @@ function AdminDataProvider({ children }: { children: ReactNode }) {
         ]) as [{ requests: ApiRequest[] }, ...{ bids: ApiBid[] }[]];
         const bids = bidBodies.flatMap((body) => body.bids);
         if (active) { setRequests(mapData(requestBody.requests, bids)); setError(''); }
+        // Online providers come from Matching. If it is down, the rest of the dashboard still works.
+        const stats = await fetch(`${API_BASE}/matching/stats`)
+          .then((response) => (response.ok ? (response.json() as Promise<{ onlineProviders: number }>) : null))
+          .catch(() => null);
+        if (active) setOnlineProviders(stats ? stats.onlineProviders : null);
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : 'Could not load admin data.');
       } finally {
@@ -106,7 +114,7 @@ function AdminDataProvider({ children }: { children: ReactNode }) {
     const timer = window.setInterval(load, 5000);
     return () => { active = false; window.clearInterval(timer); };
   }, [refreshToken]);
-  const value = useMemo(() => ({ requests, loading, error, refresh: () => setRefreshToken((value) => value + 1) }), [requests, loading, error]);
+  const value = useMemo(() => ({ requests, onlineProviders, loading, error, refresh: () => setRefreshToken((value) => value + 1) }), [requests, onlineProviders, loading, error]);
   return <AdminDataContext.Provider value={value}>{children}</AdminDataContext.Provider>;
 }
 
@@ -280,15 +288,22 @@ function AppShell() {
   );
 }
 
+/** A provider is working on these: booked, driving to the driver, or fixing the vehicle. */
+const ACTIVE_JOB_STATUSES: RequestStatus[] = ['Booked', 'On the way', 'In progress'];
+
 function DashboardPage() {
   const navigate = useNavigate();
-  const { requests, loading, error } = useAdminData();
+  const { requests, onlineProviders, loading, error } = useAdminData();
 
   const openRequests = requests.filter(
     request => request.status === 'Open for bids'
   ).length;
 
   const selected = requests.reduce((count, request) => count + request.bids.filter(bid => bid.status === 'Accepted').length, 0);
+
+  const today = new Date().toDateString();
+  const requestsToday = requests.filter(request => new Date(request.createdAtIso).toDateString() === today).length;
+  const activeJobs = requests.filter(request => ACTIVE_JOB_STATUSES.includes(request.status)).length;
 
   return (
     <>
@@ -327,6 +342,30 @@ function DashboardPage() {
           icon={<CheckCircle2 />}
           tone="green"
           note="Accepted by drivers"
+        />
+      </div>
+
+      <div className="rf-stat-grid rf-stat-grid-3">
+        <StatCard
+          title="Requests Today"
+          value={requestsToday}
+          icon={<Clock3 />}
+          tone="blue"
+          note="Created since midnight"
+        />
+        <StatCard
+          title="Online Providers"
+          value={onlineProviders ?? '–'}
+          icon={<UsersRound />}
+          tone="green"
+          note={onlineProviders === null ? 'Matching Service not reachable' : 'Available for jobs now'}
+        />
+        <StatCard
+          title="Active Jobs"
+          value={activeJobs}
+          icon={<MapPin />}
+          tone="orange"
+          note="Booked, on the way or in progress"
         />
       </div>
 
