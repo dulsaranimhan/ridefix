@@ -42,7 +42,7 @@ function SignInCard() {
       {isSignUp && (
         <TextField
           label="Full name"
-          autoCapitalize="words"
+          autoCapitalize="sentences"
           onChangeText={setFullName}
           placeholder="Your name"
           value={fullName}

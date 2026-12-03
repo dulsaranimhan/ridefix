@@ -1,5 +1,8 @@
 import request from 'supertest';
+import { signUserToken, type UserRole } from '@ridefix/service-kit';
 import { buildApp, SERVICE_NAME } from './app';
+
+process.env.JWT_SECRET = 'test-secret-that-is-at-least-32-characters';
 
 jest.mock('./db', () => ({
   pool: { query: jest.fn(), connect: jest.fn() },
@@ -15,10 +18,18 @@ const REQUEST_ID = '550e8400-e29b-41d4-a716-446655440000';
 const PROVIDER_ID = '650e8400-e29b-41d4-a716-446655440000';
 const DRIVER_ID = '750e8400-e29b-41d4-a716-446655440000';
 const BID_ID = '850e8400-e29b-41d4-a716-446655440000';
+const ADMIN_ID = '950e8400-e29b-41d4-a716-446655440000';
+
+/** Authorization header for a signed-in user with this role. */
+function as(role: UserRole, id: string) {
+  return { Authorization: `Bearer ${signUserToken({ id, role }, process.env.JWT_SECRET as string)}` };
+}
+const driver = as('driver', DRIVER_ID);
+const provider = as('provider', PROVIDER_ID);
+const admin = as('admin', ADMIN_ID);
 
 const validBid = {
   requestId: REQUEST_ID,
-  providerId: PROVIDER_ID,
   providerName: 'AutoFix Garage',
   priceLkr: 3500,
   etaMinutes: 15,
@@ -66,27 +77,21 @@ describe(SERVICE_NAME, () => {
     expect(res.body).toMatchObject({ status: 'ok', service: SERVICE_NAME });
   });
 
-  it('GET /bids/admin lists current bid statuses for the local admin prototype', async () => {
+  it('GET /bids/admin lists current bid statuses for an admin', async () => {
     mockQuery.mockResolvedValueOnce({ rows: [] }); // expire overdue submissions
     mockQuery.mockResolvedValueOnce({ rows: [{ id: BID_ID, status: 'Accepted' }] });
 
-    const res = await request(buildApp()).get('/bids/admin');
+    const res = await request(buildApp()).get('/bids/admin').set(admin);
 
     expect(res.status).toBe(200);
     expect(res.body.bids[0].status).toBe('Accepted');
     expect(mockQuery.mock.calls[1][0]).toContain('LIMIT 1000');
   });
 
-  it('disables the local admin bid read route in production', async () => {
-    const previous = process.env.NODE_ENV;
-    process.env.NODE_ENV = 'production';
-    try {
-      const res = await request(buildApp()).get('/bids/admin');
-      expect(res.status).toBe(404);
-      expect(mockQuery).not.toHaveBeenCalled();
-    } finally {
-      process.env.NODE_ENV = previous;
-    }
+  it('refuses the admin bid list without an admin token', async () => {
+    expect((await request(buildApp()).get('/bids/admin')).status).toBe(401);
+    expect((await request(buildApp()).get('/bids/admin').set(provider)).status).toBe(403);
+    expect(mockQuery).not.toHaveBeenCalled();
   });
 
   describe('POST /bids', () => {
@@ -95,7 +100,7 @@ describe(SERVICE_NAME, () => {
       mockQuery.mockResolvedValueOnce({ rows: [] });
       mockQuery.mockResolvedValueOnce({ rows: [{ id: BID_ID, status: 'Submitted' }] });
 
-      const res = await request(buildApp()).post('/bids').send(validBid);
+      const res = await request(buildApp()).post('/bids').set(provider).send(validBid);
 
       expect(res.status).toBe(201);
       expect(res.body.bid.status).toBe('Submitted');
@@ -104,6 +109,7 @@ describe(SERVICE_NAME, () => {
     it('rejects an invalid price before calling anything', async () => {
       const res = await request(buildApp())
         .post('/bids')
+        .set(provider)
         .send({ ...validBid, priceLkr: -5 });
 
       expect(res.status).toBe(400);
@@ -114,7 +120,7 @@ describe(SERVICE_NAME, () => {
     it('refuses a request that is not open', async () => {
       mockFetch.mockResolvedValueOnce(requestResponse('Booked'));
 
-      const res = await request(buildApp()).post('/bids').send(validBid);
+      const res = await request(buildApp()).post('/bids').set(provider).send(validBid);
 
       expect(res.status).toBe(409);
       expect(res.body.error.code).toBe('request_not_open');
@@ -123,7 +129,7 @@ describe(SERVICE_NAME, () => {
     it('returns 404 for an unknown request', async () => {
       mockFetch.mockResolvedValueOnce(new Response('{}', { status: 404 }));
 
-      const res = await request(buildApp()).post('/bids').send(validBid);
+      const res = await request(buildApp()).post('/bids').set(provider).send(validBid);
 
       expect(res.status).toBe(404);
     });
@@ -133,16 +139,29 @@ describe(SERVICE_NAME, () => {
       mockQuery.mockResolvedValueOnce({ rows: [] });
       mockQuery.mockRejectedValueOnce(Object.assign(new Error('duplicate'), { code: '23505' }));
 
-      const res = await request(buildApp()).post('/bids').send(validBid);
+      const res = await request(buildApp()).post('/bids').set(provider).send(validBid);
 
       expect(res.status).toBe(409);
       expect(res.body.error.code).toBe('bid_already_submitted');
     });
 
+    it('only lets providers bid, as themselves', async () => {
+      expect((await request(buildApp()).post('/bids').set(driver).send(validBid)).status).toBe(403);
+
+      mockFetch.mockResolvedValueOnce(requestResponse());
+      mockQuery.mockResolvedValueOnce({ rows: [] });
+      mockQuery.mockResolvedValueOnce({ rows: [{ id: BID_ID, status: 'Submitted' }] });
+      await request(buildApp())
+        .post('/bids')
+        .set(provider)
+        .send({ ...validBid, providerId: DRIVER_ID });
+      expect(mockQuery.mock.calls[1][1][1]).toBe(PROVIDER_ID);
+    });
+
     it('returns 502 when the Request Service is down', async () => {
       mockFetch.mockRejectedValueOnce(new Error('connection refused'));
 
-      const res = await request(buildApp()).post('/bids').send(validBid);
+      const res = await request(buildApp()).post('/bids').set(provider).send(validBid);
 
       expect(res.status).toBe(502);
       expect(res.body.error.code).toBe('request_service_unavailable');
@@ -151,7 +170,7 @@ describe(SERVICE_NAME, () => {
 
   describe('GET /bids', () => {
     it('requires a filter', async () => {
-      const res = await request(buildApp()).get('/bids');
+      const res = await request(buildApp()).get('/bids').set(driver);
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('missing_bid_filter');
     });
@@ -160,7 +179,7 @@ describe(SERVICE_NAME, () => {
       mockQuery.mockResolvedValueOnce({ rows: [] });
       mockQuery.mockResolvedValueOnce({ rows: [{ id: BID_ID }] });
 
-      const res = await request(buildApp()).get(`/bids?requestId=${REQUEST_ID}`);
+      const res = await request(buildApp()).get(`/bids?requestId=${REQUEST_ID}`).set(driver);
 
       expect(res.status).toBe(200);
       expect(res.body.bids).toHaveLength(1);
@@ -177,11 +196,13 @@ describe(SERVICE_NAME, () => {
 
       const res = await request(buildApp())
         .post(`/bids/${BID_ID}/accept`)
-        .send({ driverId: DRIVER_ID });
+        .set(driver);
 
       expect(res.status).toBe(200);
       expect(res.body.bid.status).toBe('Accepted');
       expect(JSON.parse(mockFetch.mock.calls[1][1].body)).toEqual({ providerId: PROVIDER_ID });
+      // Request Service is called as the same signed-in driver.
+      expect(mockFetch.mock.calls[1][1].headers.Authorization).toBe(driver.Authorization);
       const sql = client.query.mock.calls.map((call) => call[0] as string);
       expect(sql.some((text) => text.includes("status = 'Rejected'"))).toBe(true);
       expect(sql).toContain('COMMIT');
@@ -194,7 +215,7 @@ describe(SERVICE_NAME, () => {
 
       const res = await request(buildApp())
         .post(`/bids/${BID_ID}/accept`)
-        .send({ driverId: DRIVER_ID });
+        .set(driver);
 
       expect(res.status).toBe(403);
       expect(client.query.mock.calls.map((call) => call[0])).toContain('ROLLBACK');
@@ -205,7 +226,7 @@ describe(SERVICE_NAME, () => {
 
       const res = await request(buildApp())
         .post(`/bids/${BID_ID}/accept`)
-        .send({ driverId: DRIVER_ID });
+        .set(driver);
 
       expect(res.status).toBe(409);
       expect(res.body.error.code).toBe('bid_expired');
@@ -219,7 +240,7 @@ describe(SERVICE_NAME, () => {
 
       const res = await request(buildApp())
         .post(`/bids/${BID_ID}/accept`)
-        .send({ driverId: DRIVER_ID });
+        .set(driver);
 
       expect(res.status).toBe(409);
       expect(client.query.mock.calls.map((call) => call[0])).toContain('ROLLBACK');
@@ -230,7 +251,7 @@ describe(SERVICE_NAME, () => {
 
       const res = await request(buildApp())
         .post(`/bids/${BID_ID}/accept`)
-        .send({ driverId: DRIVER_ID });
+        .set(driver);
 
       expect(res.status).toBe(404);
     });
@@ -244,7 +265,7 @@ describe(SERVICE_NAME, () => {
 
       const res = await request(buildApp())
         .post(`/bids/${BID_ID}/reject`)
-        .send({ driverId: DRIVER_ID });
+        .set(driver);
 
       expect(res.status).toBe(200);
       expect(res.body.bid.status).toBe('Rejected');
@@ -255,7 +276,7 @@ describe(SERVICE_NAME, () => {
 
       const res = await request(buildApp())
         .post(`/bids/${BID_ID}/withdraw`)
-        .send({ providerId: PROVIDER_ID });
+        .set(provider);
 
       expect(res.status).toBe(200);
       expect(res.body.bid.status).toBe('Withdrawn');
@@ -267,7 +288,7 @@ describe(SERVICE_NAME, () => {
 
       const res = await request(buildApp())
         .post(`/bids/${BID_ID}/withdraw`)
-        .send({ providerId: PROVIDER_ID });
+        .set(provider);
 
       expect(res.status).toBe(404);
     });

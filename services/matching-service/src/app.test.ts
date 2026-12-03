@@ -1,5 +1,22 @@
+import express from 'express';
 import request from 'supertest';
+import { signUserToken } from '@ridefix/service-kit';
 import { buildApp, SERVICE_NAME } from './app';
+
+process.env.JWT_SECRET = 'test-secret-that-is-at-least-32-characters';
+const OTHER_PROVIDER_ID = '650e8400-e29b-41d4-a716-446655440999';
+
+/** The service, called by a signed-in provider (every route needs a login token). */
+function signedInApp(providerId: string) {
+  const token = signUserToken({ id: providerId, role: 'provider' }, process.env.JWT_SECRET as string);
+  const wrapper = express();
+  wrapper.use((req, _res, next) => {
+    req.headers.authorization = `Bearer ${token}`;
+    next();
+  });
+  wrapper.use(buildApp());
+  return wrapper;
+}
 
 jest.mock('./db', () => ({ pool: { query: jest.fn() } }));
 
@@ -53,7 +70,7 @@ describe(SERVICE_NAME, () => {
       }),
     );
 
-    const res = await request(buildApp()).get(
+    const res = await request(signedInApp(PROVIDER_ID)).get(
       '/matching/route?fromLng=80&fromLat=6&toLng=80.1&toLat=6.1',
     );
 
@@ -78,7 +95,7 @@ describe(SERVICE_NAME, () => {
   ])('rejects %s (%s)', async (path) => {
     const fetchMock = jest.spyOn(globalThis, 'fetch');
 
-    const res = await request(buildApp()).get(path);
+    const res = await request(signedInApp(PROVIDER_ID)).get(path);
 
     expect(res.status).toBe(400);
     expect(res.body.error).toMatchObject({ code: 'invalid_coordinates' });
@@ -90,7 +107,7 @@ describe(SERVICE_NAME, () => {
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(osrmResponse({ code: 'NoRoute', routes: [] }));
 
-    const res = await request(buildApp()).get(
+    const res = await request(signedInApp(PROVIDER_ID)).get(
       '/matching/route?fromLng=80&fromLat=6&toLng=80.1&toLat=6.1',
     );
 
@@ -101,7 +118,7 @@ describe(SERVICE_NAME, () => {
   it('returns 502 when OSRM returns a failed HTTP response', async () => {
     jest.spyOn(globalThis, 'fetch').mockResolvedValue(osrmResponse({}, 503));
 
-    const res = await request(buildApp()).get(
+    const res = await request(signedInApp(PROVIDER_ID)).get(
       '/matching/route?fromLng=80&fromLat=6&toLng=80.1&toLat=6.1',
     );
 
@@ -112,7 +129,7 @@ describe(SERVICE_NAME, () => {
   it('returns 502 when the OSRM request fails at the network layer', async () => {
     jest.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('fetch failed'));
 
-    const res = await request(buildApp()).get(
+    const res = await request(signedInApp(PROVIDER_ID)).get(
       '/matching/route?fromLng=80&fromLat=6&toLng=80.1&toLat=6.1',
     );
 
@@ -127,7 +144,7 @@ describe(SERVICE_NAME, () => {
       .spyOn(globalThis, 'fetch')
       .mockRejectedValue(new DOMException('The operation timed out', 'TimeoutError'));
 
-    const res = await request(buildApp()).get(
+    const res = await request(signedInApp(PROVIDER_ID)).get(
       '/matching/route?fromLng=80&fromLat=6&toLng=80.1&toLat=6.1',
     );
 
@@ -146,7 +163,7 @@ describe(SERVICE_NAME, () => {
     it('reports a provider with no saved value as offline', async () => {
       mockQuery.mockResolvedValueOnce({ rows: [] });
 
-      const res = await request(buildApp()).get(`/matching/providers/${PROVIDER_ID}/availability`);
+      const res = await request(signedInApp(PROVIDER_ID)).get(`/matching/providers/${PROVIDER_ID}/availability`);
 
       expect(res.status).toBe(200);
       expect(res.body.availability).toEqual({
@@ -159,7 +176,7 @@ describe(SERVICE_NAME, () => {
     it('saves availability', async () => {
       mockQuery.mockResolvedValueOnce({ rows: [{ providerId: PROVIDER_ID, isAvailable: true }] });
 
-      const res = await request(buildApp())
+      const res = await request(signedInApp(PROVIDER_ID))
         .put(`/matching/providers/${PROVIDER_ID}/availability`)
         .send({ isAvailable: true });
 
@@ -168,9 +185,22 @@ describe(SERVICE_NAME, () => {
       expect(mockQuery.mock.calls[0][1]).toEqual([PROVIDER_ID, true]);
     });
 
+    it('needs a login token', async () => {
+      const res = await request(buildApp()).get(`/matching/providers/${PROVIDER_ID}/availability`);
+      expect(res.status).toBe(401);
+    });
+
+    it('stops a provider changing someone else’s availability', async () => {
+      const res = await request(signedInApp(OTHER_PROVIDER_ID))
+        .put(`/matching/providers/${PROVIDER_ID}/availability`)
+        .send({ isAvailable: true });
+      expect(res.status).toBe(403);
+      expect(mockQuery).not.toHaveBeenCalled();
+    });
+
     it('rejects an invalid provider ID and value', async () => {
-      const badId = await request(buildApp()).get('/matching/providers/nope/availability');
-      const badValue = await request(buildApp())
+      const badId = await request(signedInApp(PROVIDER_ID)).get('/matching/providers/nope/availability');
+      const badValue = await request(signedInApp(PROVIDER_ID))
         .put(`/matching/providers/${PROVIDER_ID}/availability`)
         .send({ isAvailable: 'yes' });
 

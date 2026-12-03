@@ -185,3 +185,63 @@ describe(`${SERVICE_NAME} GET /auth/me`, () => {
     expect(res.status).toBe(403);
   });
 });
+
+describe(`${SERVICE_NAME} admin user management`, () => {
+  const ADMIN_ID = 'a50e8400-e29b-41d4-a716-446655440000';
+  const adminAuth = () => `Bearer ${signToken({ id: ADMIN_ID, role: 'admin' })}`;
+  const driverAuth = () => `Bearer ${signToken({ id: USER_ID, role: 'driver' })}`;
+
+  beforeEach(() => mockQuery.mockReset());
+
+  it('lists users for an admin, filtered by role', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [driver] });
+
+    const res = await request(buildApp()).get('/auth/users?role=driver').set('Authorization', adminAuth());
+
+    expect(res.status).toBe(200);
+    expect(res.body.users).toEqual([driver]);
+    expect(mockQuery.mock.calls[0][0]).not.toContain('password_hash');
+    expect(mockQuery.mock.calls[0][1]).toEqual(['driver']);
+  });
+
+  it('refuses the user list to a driver and to anyone without a token', async () => {
+    expect((await request(buildApp()).get('/auth/users')).status).toBe(401);
+    expect((await request(buildApp()).get('/auth/users').set('Authorization', driverAuth())).status).toBe(403);
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
+  it('blocks a driver', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [{ ...driver, status: 'blocked' }] });
+
+    const res = await request(buildApp())
+      .patch(`/auth/users/${USER_ID}/status`)
+      .set('Authorization', adminAuth())
+      .send({ status: 'blocked' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.user.status).toBe('blocked');
+    expect(mockQuery.mock.calls[0][0]).toContain("role <> 'admin'");
+    expect(mockQuery.mock.calls[0][1]).toEqual([USER_ID, 'blocked']);
+  });
+
+  it('rejects a bad status, the admin’s own account and unknown users', async () => {
+    const bad = await request(buildApp())
+      .patch(`/auth/users/${USER_ID}/status`)
+      .set('Authorization', adminAuth())
+      .send({ status: 'deleted' });
+    expect(bad.status).toBe(400);
+
+    const self = await request(buildApp())
+      .patch(`/auth/users/${ADMIN_ID}/status`)
+      .set('Authorization', adminAuth())
+      .send({ status: 'blocked' });
+    expect(self.status).toBe(409);
+
+    mockQuery.mockResolvedValueOnce({ rows: [] });
+    const missing = await request(buildApp())
+      .patch(`/auth/users/${USER_ID}/status`)
+      .set('Authorization', adminAuth())
+      .send({ status: 'blocked' });
+    expect(missing.status).toBe(404);
+  });
+});
