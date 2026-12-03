@@ -42,7 +42,10 @@ export function JobsScreen() {
   const loadJobsAndBids = useCallback(async () => {
     const provider = await getProvider();
     const [jobResult, bidResult] = await Promise.all([
-      requestApi<{ requests: RideRequest[] }>('/requests/open'),
+      // Only requests Matching matched to this provider (nearby when they were created).
+      requestApi<{ requests: RideRequest[] }>(
+        `/requests/open?providerId=${encodeURIComponent(provider.id)}`,
+      ),
       requestApi<{ bids: Bid[] }>(`/bids?providerId=${encodeURIComponent(provider.id)}`),
     ]);
     setJobs(jobResult.requests);
@@ -307,7 +310,9 @@ export function JobsScreen() {
         </View>
       ) : (
         <Card>
-          <Muted>No open service requests are available right now.</Muted>
+          <Muted>
+            No requests near you right now. New requests within 5 km of your location appear here.
+          </Muted>
         </Card>
       )}
     </Screen>
