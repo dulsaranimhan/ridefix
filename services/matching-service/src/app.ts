@@ -58,6 +58,14 @@ export function buildApp() {
       res.json({ availability: result.rows[0] });
     });
 
+    // Numbers for the admin dashboard.
+    app.get('/matching/stats', async (_req, res) => {
+      const result = await pool.query<{ onlineProviders: number }>(
+        `SELECT COUNT(*)::int AS "onlineProviders" FROM provider_availability WHERE is_available`,
+      );
+      res.json({ onlineProviders: result.rows[0]?.onlineProviders ?? 0 });
+    });
+
     app.get('/matching/route', async (req, res, next) => {
       const { fromLng, fromLat, toLng, toLat } = req.query;
       const points = [fromLng, fromLat, toLng, toLat].map((value) =>
