@@ -34,10 +34,10 @@ docs/        architecture summary, decision log, open questions, milestones
 ## Tech stack
 
 - **Clients:** React Native + TypeScript (driver, provider), React + TypeScript (admin)
-- **Auth:** Supabase Auth for the MVP; self-hosted auth migration is planned after Sprint 1 evaluation
+- **Auth:** RideFix `auth-service` (email + password, bcrypt, HS256 JWT); Supabase was removed in Sprint 2
 - **Gateway:** Kong Gateway (configuration only)
-- **Services:** six Node.js + TypeScript services, each with its own PostgreSQL database
-  (PostGIS for Matching)
+- **Services:** seven Node.js + TypeScript services sharing one PostgreSQL database (`ridefix_db`,
+  with PostGIS); each service owns its own tables and never queries another service's tables
 - **Integrations:** OpenStreetMap tiles, OSRM routing, ePay (sandbox), Firebase Cloud Messaging
 - **Optional:** Redis, RabbitMQ (only when needed)
 - **Tooling:** pnpm workspaces, Turborepo, TypeScript 5.9, Prettier, Jest + Supertest
@@ -73,23 +73,28 @@ pnpm --filter driver-mobile dev      # scan the QR code with Expo Go
 pnpm --filter provider-mobile dev
 ```
 
-Admin Web reads the latest requests from `GET /requests/admin` and bids from `GET /bids/admin`.
-Both routes verify a Supabase access token and require `app_metadata.role=admin`; they remain
-disabled when `NODE_ENV=production`. Set `VITE_SUPABASE_URL` and
-`VITE_SUPABASE_PUBLISHABLE_KEY` in `apps/admin-web/.env`, and set the matching
-`SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in the root `.env` for the backend services.
-Use `SUPABASE_SECRET_KEY` only with the local admin-role provisioning script; it is not passed to
-the browser or service containers. Create the admin user in Supabase Auth, then run
-`node --env-file=.env apps/admin-web/scripts/grant-admin.mjs <email>`. Rebuild the request and
-bidding services after changing backend configuration. The dashboard refreshes every five seconds.
-Profile lookups are not implemented, so it shows driver and provider IDs where names are unavailable.
+### Accounts and sign-in
+
+All three apps sign in through `auth-service` via Kong (`POST /auth/register`, `POST /auth/login`,
+`GET /auth/me`) and send `Authorization: Bearer <token>` on every API call. Every service checks the
+token with `JWT_SECRET` and takes the user's ID and role from it, never from the request body.
+
+- Set `JWT_SECRET` in the root `.env` (at least 32 characters: `openssl rand -hex 32`).
+- Drivers register in the Driver app and providers in the Provider app.
+- Create the first admin once the stack is running:
+  `docker compose exec -e ADMIN_EMAIL=you@example.com -e ADMIN_PASSWORD='a-long-password' auth-service node dist/seed-admin.js`
+- Admin Web (`/requests/admin`, `/bids/admin`, `/auth/users`) needs an admin token. The
+  **Drivers & Providers** page lists accounts and can block or unblock them; blocked users cannot sign
+  in. A token already issued stays valid until it expires (24 h), so a block fully applies after that.
+
+The dashboard refreshes every five seconds and shows driver names from `auth-service`.
 
 Useful root scripts: `pnpm build`, `pnpm dev`, `pnpm test`, `pnpm lint`, `pnpm format`.
 Run one workspace with a filter, for example `pnpm --filter request-service dev` (from milestone 3).
 
 ## Security rules (short version)
 
-- Auth implementation is pending; once present, every service must check role and ownership.
+- Every service route checks the login token's role (`requireRole`) and ownership.
 - Never trust a user ID or role sent in a request body.
 - Secrets live in `.env` (git-ignored). Only `.env.example` with placeholders is committed.
 - No payment-provider secrets or FCM credentials in mobile/web apps.
