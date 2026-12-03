@@ -1,37 +1,28 @@
 
-import { useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { NavLink, Route, Routes, useNavigate } from 'react-router';
 import {
   Activity, ArrowRight, Bell, CarFront, CheckCircle2,
-  ChevronRight, ClipboardList, Clock3, FileImage,
-  ImageIcon, LayoutDashboard, MapPin, Menu,
-  Search, ShieldCheck, SlidersHorizontal, UsersRound,
+  ChevronRight, ClipboardList, Clock3,
+  LayoutDashboard, MapPin, Menu,
+  LogOut, Search, ShieldCheck, SlidersHorizontal, UsersRound,
   Wrench, X
 } from 'lucide-react';
+import { AdminAuthProvider, AdminSignIn, useAdminAuth } from './admin-auth';
 
-type RequestStatus =
-  | 'Created'
-  | 'Bidding'
-  | 'Bid selected'
-  | 'Cancelled';
-
-type BidStatus = 'Submitted' | 'Accepted' | 'Rejected';
-
-type DamagePhoto = {
-  name: string;
-  url?: string;
-};
+type RequestStatus = 'Created' | 'Matching' | 'Open for bids' | 'Awaiting payment' | 'Booked' | 'On the way' | 'In progress' | 'Completed' | 'Cancelled' | 'Expired' | 'Disputed';
+type BidStatus = 'Submitted' | 'Accepted' | 'Rejected' | 'Expired' | 'Withdrawn';
 
 type Bid = {
   id: string;
   provider: string;
-  type: string;
   price: number;
   eta: number;
-  rating: number;
   receivedAt: string;
   status: BidStatus;
+  providerId: string;
+  note: string | null;
 };
 
 type ServiceRequest = {
@@ -43,175 +34,108 @@ type ServiceRequest = {
   description: string;
   createdAt: string;
   status: RequestStatus;
-  photos: DamagePhoto[];
   bids: Bid[];
+  driverId: string;
 };
 
-// UI-only sample records. Replace with API data later.
-// Photo names demonstrate attachments without inventing photos.
-const requests: ServiceRequest[] = [
-  {
-    id: 'RFX-1068',
-    customer: 'Kasun Perera',
-    service: 'Flat Tyre',
-    vehicle: 'Toyota Aqua 2015',
-    location: 'Colombo 06',
-    description:
-      'Front-left tyre puncture. Driver needs roadside assistance.',
-    createdAt: 'Oct 31, 2026 · 10:24 AM',
-    status: 'Bidding',
-    photos: [
-      { name: 'front-left-tyre.jpg' },
-      { name: 'tyre-closeup.jpg' }
-    ],
-    bids: [
-      {
-        id: 'B-101',
-        provider: 'AutoFix Garage',
-        type: 'Garage',
-        price: 3500,
-        eta: 15,
-        rating: 4.8,
-        receivedAt: '10:27 AM',
-        status: 'Submitted'
-      },
-      {
-        id: 'B-102',
-        provider: 'SpeedCare Mobile',
-        type: 'Mobile Mechanic',
-        price: 2800,
-        eta: 22,
-        rating: 4.6,
-        receivedAt: '10:28 AM',
-        status: 'Submitted'
-      },
-      {
-        id: 'B-103',
-        provider: 'Galle Auto Service',
-        type: 'Garage',
-        price: 4000,
-        eta: 10,
-        rating: 4.7,
-        receivedAt: '10:30 AM',
-        status: 'Submitted'
-      }
-    ]
-  },
-  {
-    id: 'RFX-1067',
-    customer: 'Nimali Sandamini',
-    service: 'Battery Jump Start',
-    vehicle: 'Honda Fit 2018',
-    location: 'Kottawa',
-    description:
-      'Battery is flat and the vehicle will not start.',
-    createdAt: 'Oct 31, 2026 · 9:18 AM',
-    status: 'Bid selected',
-    photos: [{ name: 'battery-dashboard.jpg' }],
-    bids: [
-      {
-        id: 'B-104',
-        provider: 'QuickFix Pro',
-        type: 'Mobile Mechanic',
-        price: 1800,
-        eta: 12,
-        rating: 4.9,
-        receivedAt: '9:21 AM',
-        status: 'Accepted'
-      },
-      {
-        id: 'B-105',
-        provider: 'City Mechanics',
-        type: 'Mechanic',
-        price: 2200,
-        eta: 18,
-        rating: 4.5,
-        receivedAt: '9:22 AM',
-        status: 'Rejected'
-      },
-      {
-        id: 'B-106',
-        provider: 'SpeedCare Mobile',
-        type: 'Mobile Mechanic',
-        price: 2000,
-        eta: 25,
-        rating: 4.6,
-        receivedAt: '9:23 AM',
-        status: 'Rejected'
-      }
-    ]
-  },
-  {
-    id: 'RFX-1066',
-    customer: 'Ravindu Silva',
-    service: 'Towing',
-    vehicle: 'Suzuki Wagon R',
-    location: 'Nugegoda',
-    description:
-      'Engine stopped unexpectedly. Vehicle cannot be driven.',
-    createdAt: 'Oct 31, 2026 · 8:45 AM',
-    status: 'Bidding',
-    photos: [{ name: 'engine-bay.jpg' }],
-    bids: [
-      {
-        id: 'B-107',
-        provider: 'Quick Tow Lanka',
-        type: 'Towing',
-        price: 4500,
-        eta: 20,
-        rating: 4.7,
-        receivedAt: '8:49 AM',
-        status: 'Submitted'
-      },
-      {
-        id: 'B-108',
-        provider: 'Lanka Tow Service',
-        type: 'Towing',
-        price: 5000,
-        eta: 15,
-        rating: 4.8,
-        receivedAt: '8:52 AM',
-        status: 'Submitted'
-      }
-    ]
-  },
-  {
-    id: 'RFX-1065',
-    customer: 'Sahan Karunathilaka',
-    service: 'Engine Repair',
-    vehicle: 'Nissan March 2012',
-    location: 'Gampaha',
-    description:
-      'Vehicle has an engine warning light and unusual noise.',
-    createdAt: 'Oct 31, 2026 · 8:10 AM',
-    status: 'Created',
-    photos: [
-      { name: 'engine-warning.jpg' },
-      { name: 'engine-photo.jpg' }
-    ],
-    bids: []
-  },
-  {
-    id: 'RFX-1064',
-    customer: 'Dilini Fernando',
-    service: 'Fuel Delivery',
-    vehicle: 'Toyota Vitz',
-    location: 'Maharagama',
-    description: 'Emergency fuel delivery requested.',
-    createdAt: 'Oct 30, 2026 · 4:35 PM',
-    status: 'Cancelled',
-    photos: [],
-    bids: []
+type ApiRequest = { id: string; driverId: string; providerId: string | null; vehicleId: string | null; vehicleDescription: string | null; serviceType: string; problemDescription: string; locationLatitude: number; locationLongitude: number; locationAddress: string | null; status: RequestStatus; createdAt: string; updatedAt: string };
+type ApiBid = { id: string; requestId: string; providerId: string; providerName: string; priceLkr: number; etaMinutes: number; note: string | null; status: BidStatus; createdAt: string };
+type AdminData = { requests: ServiceRequest[]; loading: boolean; error: string; refresh: () => void };
+const AdminDataContext = createContext<AdminData | null>(null);
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/+$/, '');
+
+function useAdminData() {
+  const value = useContext(AdminDataContext);
+  if (!value) throw new Error('AdminDataProvider is missing');
+  return value;
+}
+
+function formatDate(value: string) {
+  return new Date(value).toLocaleString();
+}
+
+function mapData(apiRequests: ApiRequest[], apiBids: ApiBid[]): ServiceRequest[] {
+  const bidsByRequest = new Map<string, Bid[]>();
+  for (const bid of apiBids) {
+    const bids = bidsByRequest.get(bid.requestId) ?? [];
+    bids.push({ id: bid.id, provider: bid.providerName, providerId: bid.providerId, price: Number(bid.priceLkr), eta: bid.etaMinutes, receivedAt: formatDate(bid.createdAt), status: bid.status, note: bid.note });
+    bidsByRequest.set(bid.requestId, bids);
   }
-];
+  return apiRequests.map((request) => ({
+    id: request.id,
+    customer: request.driverId,
+    driverId: request.driverId,
+    service: request.serviceType,
+    vehicle: request.vehicleDescription || request.vehicleId || 'Not provided',
+    location: request.locationAddress || `${request.locationLatitude.toFixed(4)}, ${request.locationLongitude.toFixed(4)}`,
+    description: request.problemDescription,
+    createdAt: formatDate(request.createdAt),
+    status: request.status,
+    bids: bidsByRequest.get(request.id) ?? [],
+  }));
+}
+
+async function fetchAdminCollection<T>(path: string, key: 'requests' | 'bids', accessToken: string): Promise<T[]> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, { headers: { Accept: 'application/json', Authorization: `Bearer ${accessToken}` } });
+  } catch {
+    throw new Error(`Could not reach RideFix through Kong at ${API_BASE}. Start the local backend and open Admin Web at http://localhost:5173 (the configured Kong CORS origin).`);
+  }
+
+  if (!response.ok) {
+    const detail = response.status === 404
+      ? 'The admin read endpoint is unavailable. Check that services run in development mode.'
+      : `The service returned HTTP ${response.status}. Check the backend service logs.`;
+    throw new Error(`${path}: ${detail}`);
+  }
+
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    throw new Error(`${path}: the service returned invalid JSON.`);
+  }
+  if (!body || typeof body !== 'object' || !(key in body) || !Array.isArray((body as Record<string, unknown>)[key])) {
+    throw new Error(`${path}: the response did not contain the expected "${key}" array.`);
+  }
+  return (body as Record<typeof key, T[]>)[key];
+}
+
+function AdminDataProvider({ children }: { children: ReactNode }) {
+  const [requests, setRequests] = useState<ServiceRequest[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [refreshToken, setRefreshToken] = useState(0);
+  const { accessToken } = useAdminAuth();
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    const load = async () => {
+      try {
+        const [apiRequests, apiBids] = await Promise.all([
+          fetchAdminCollection<ApiRequest>('/requests/admin', 'requests', accessToken ?? ''),
+          fetchAdminCollection<ApiBid>('/bids/admin', 'bids', accessToken ?? ''),
+        ]);
+        if (active) { setRequests(mapData(apiRequests, apiBids)); setError(''); }
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : 'Could not load admin data.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void load();
+    const timer = window.setInterval(load, 5000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [refreshToken, accessToken]);
+  const value = useMemo(() => ({ requests, loading, error, refresh: () => setRefreshToken((value) => value + 1) }), [requests, loading, error]);
+  return <AdminDataContext.Provider value={value}>{children}</AdminDataContext.Provider>;
+}
 
 const money = (value: number) =>
   `LKR ${value.toLocaleString('en-LK')}`;
 
-const totalBids = requests.reduce(
-  (total, request) => total + request.bids.length,
-  0
-);
+function bidCount(requests: ServiceRequest[]) { return requests.reduce((total, request) => total + request.bids.length, 0); }
 
 function Status({
   value
@@ -219,9 +143,9 @@ function Status({
   value: RequestStatus | BidStatus;
 }) {
   const color =
-    value === 'Accepted' || value === 'Bid selected'
+    value === 'Accepted' || value === 'Booked'
       ? 'success'
-      : value === 'Bidding' || value === 'Submitted'
+      : value === 'Open for bids' || value === 'Submitted' || value === 'Awaiting payment'
         ? 'purple'
         : value === 'Cancelled' || value === 'Rejected'
           ? 'danger'
@@ -269,6 +193,7 @@ function PageHeading({
 
 function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { email, signOut } = useAdminAuth();
 
   const menu = [
     {
@@ -338,7 +263,7 @@ function AppShell() {
             <span className="rf-avatar">A</span>
             <div>
               <strong>Administrator</strong>
-              <small>UI preview only</small>
+              <small>{email}</small>
             </div>
           </div>
         </div>
@@ -358,10 +283,12 @@ function AppShell() {
           </div>
           <div className="rf-topbar-right">
             <span className="rf-online">
-              <span /> UI Prototype
+              <span /> Live data
             </span>
             <Bell size={19} />
-            <span className="rf-avatar small">A</span>
+            <button className="rf-signout" onClick={() => void signOut()} aria-label="Sign out">
+              <LogOut size={17} /><span>Sign out</span>
+            </button>
           </div>
         </header>
 
@@ -380,51 +307,48 @@ function AppShell() {
 
 function DashboardPage() {
   const navigate = useNavigate();
+  const { requests, loading, error, refresh } = useAdminData();
 
   const openRequests = requests.filter(
-    request => request.status === 'Bidding'
+    request => request.status === 'Open for bids'
   ).length;
 
-  const selected = requests.filter(
-    request => request.status === 'Bid selected'
-  ).length;
-
-  const withPhotos = requests.filter(
-    request => request.photos.length > 0
-  ).length;
+  const selected = requests.reduce((count, request) => count + request.bids.filter(bid => bid.status === 'Accepted').length, 0);
 
   return (
     <>
       <PageHeading
         title="Dashboard"
-        subtitle="Monitor roadside requests, provider offers and bid selections."
+        subtitle="Live requests, provider bids and driver selections. Refreshes every five seconds."
       />
+      {error && <div className="rf-admin-error" role="alert"><span>{error}</span><button className="rf-retry-button" onClick={refresh}>Retry</button></div>}
+      {loading && <div className="rf-admin-loading" role="status" aria-live="polite">Loading RideFix backend data…</div>}
 
       <div className="rf-stat-grid">
         <StatCard
           title="Total Requests"
-          value={requests.length}
+          value={(loading || error) && requests.length === 0 ? '—' : requests.length}
           icon={<ClipboardList />}
           tone="blue"
           note="Created by drivers"
         />
         <StatCard
           title="Open for Bidding"
-          value={openRequests}
+          value={(loading || error) && requests.length === 0 ? '—' : openRequests}
           icon={<Activity />}
           tone="orange"
           note="Waiting for driver selection"
         />
         <StatCard
           title="Bids Received"
-          value={totalBids}
+          value={(loading || error) && requests.length === 0 ? '—' : bidCount(requests)}
           icon={<Wrench />}
           tone="purple"
           note="Provider offers"
         />
         <StatCard
           title="Bids Selected"
-          value={selected}
+          value={(loading || error) && requests.length === 0 ? '—' : selected}
           icon={<CheckCircle2 />}
           tone="green"
           note="Accepted by drivers"
@@ -451,7 +375,7 @@ function DashboardPage() {
               <thead>
                 <tr>
                   <th>Request</th>
-                  <th>Customer</th>
+                  <th>Driver ID</th>
                   <th>Service</th>
                   <th>Bids</th>
                   <th>Status</th>
@@ -459,7 +383,8 @@ function DashboardPage() {
                 </tr>
               </thead>
               <tbody>
-                {requests.map(request => (
+                {!loading && !error && requests.length === 0 && <tr><td colSpan={6} className="rf-table-state">No service requests have been created yet.</td></tr>}
+                {requests.slice(0, 8).map(request => (
                   <tr key={request.id}>
                     <td className="rf-id">{request.id}</td>
                     <td>{request.customer}</td>
@@ -489,11 +414,11 @@ function DashboardPage() {
           <div className="rf-journey">
             {[
               ['01', 'Driver creates request',
-                'Vehicle, location, issue and damage photos'],
+                'Vehicle, location and issue details'],
               ['02', 'Providers submit bids',
                 'Offer price and estimated arrival'],
               ['03', 'Driver compares offers',
-                'Price, ETA and provider rating'],
+                'Compare price and estimated arrival'],
               ['04', 'Driver accepts a bid',
                 'Winning provider is displayed to admin']
             ].map(([number, title, description], index) => (
@@ -524,8 +449,8 @@ function DashboardPage() {
 
           {([
             ['Created', 'Created'],
-            ['Bidding', 'Open bidding'],
-            ['Bid selected', 'Bid selected'],
+            ['Open for bids', 'Open for bids'],
+            ['Booked', 'Booked'],
             ['Cancelled', 'Cancelled']
           ] as [RequestStatus, string][]).map(([status, label]) => {
             const count = requests.filter(
@@ -541,10 +466,10 @@ function DashboardPage() {
                 <div className="rf-progress-track">
                   <div
                     className={`rf-progress-bar ${
-                      status === 'Bid selected' ? 'is-selected' : ''
+                      status === 'Booked' ? 'is-selected' : ''
                     }`}
                     style={{
-                      width: `${(count / requests.length) * 100}%`
+                      width: `${requests.length ? (count / requests.length) * 100 : 0}%`
                     }}
                   />
                 </div>
@@ -556,18 +481,16 @@ function DashboardPage() {
         <section className="rf-panel rf-summary-panel">
           <div className="rf-panel-head">
             <div>
-              <h2>Damage Evidence</h2>
-              <p>Image attachments from driver requests</p>
+              <h2>Accepted Bids</h2>
+              <p>Driver-selected provider offers</p>
             </div>
-            <FileImage size={22} color="#f97316" />
+            <CheckCircle2 size={22} color="#f97316" />
           </div>
           <div className="rf-evidence-count">
-            {withPhotos} <span>requests with attachments</span>
+            {selected} <span>accepted offers</span>
           </div>
           <p className="rf-note">
-            Admins can inspect damage evidence inside
-            each request. The driver app is responsible
-            for uploading the actual images.
+            Accepted status comes from the Bidding Service after the driver confirms an offer.
           </p>
           <button
             className="rf-primary rf-full"
@@ -582,13 +505,16 @@ function DashboardPage() {
 }
 
 function RequestsPage() {
+  const { requests, loading, error, refresh } = useAdminData();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('All');
-  const [selectedId, setSelectedId] = useState<string | null>(
-  requests[0]?.id ?? null
-  );
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const [bidSort, setBidSort] = useState<'price' | 'eta'>('price');
+
+  useEffect(() => {
+    if (!selectedId && requests[0]) setSelectedId(requests[0].id);
+  }, [requests, selectedId]);
 
   const filtered = useMemo(() => {
     const search = query.toLowerCase().trim();
@@ -624,39 +550,41 @@ function RequestsPage() {
     <>
       <PageHeading
         title="Jobs & Requests"
-        subtitle="Review driver issues, damage photos, provider bids and selected offers."
+        subtitle="Review driver requests, provider bids and the driver’s accepted offer."
       />
 
       <div className="rf-stat-grid">
         <StatCard
           title="All Requests"
-          value={requests.length}
+          value={(loading || error) && requests.length === 0 ? '—' : requests.length}
           icon={<ClipboardList />}
           tone="blue"
           note="Driver submissions"
         />
         <StatCard
           title="Bidding Open"
-          value={requests.filter(r => r.status === 'Bidding').length}
+          value={(loading || error) && requests.length === 0 ? '—' : requests.filter(r => r.status === 'Open for bids').length}
           icon={<Clock3 />}
           tone="orange"
           note="Awaiting decision"
         />
         <StatCard
           title="Received Bids"
-          value={totalBids}
+          value={(loading || error) && requests.length === 0 ? '—' : bidCount(requests)}
           icon={<Wrench />}
           tone="purple"
           note="Total provider offers"
         />
         <StatCard
           title="Accepted Offers"
-          value={requests.filter(r => r.status === 'Bid selected').length}
+          value={(loading || error) && requests.length === 0 ? '—' : requests.reduce((count, request) => count + request.bids.filter(bid => bid.status === 'Accepted').length, 0)}
           icon={<CheckCircle2 />}
           tone="green"
           note="Chosen by drivers"
         />
       </div>
+      {error && <div className="rf-admin-error" role="alert"><span>{error}</span><button className="rf-retry-button" onClick={refresh}>Retry</button></div>}
+      {loading && <div className="rf-admin-loading" role="status" aria-live="polite">Loading requests and bids…</div>}
 
       <div className={`rf-requests-grid ${
         selectedRequest ? 'has-detail' : ''
@@ -665,7 +593,7 @@ function RequestsPage() {
           <div className="rf-panel-head">
             <div>
               <h2>Service Requests</h2>
-              <p>Select any request to inspect the bids and damage images.</p>
+              <p>Select a request to inspect its stored provider bids and status.</p>
             </div>
           </div>
 
@@ -675,7 +603,7 @@ function RequestsPage() {
               <input
                 value={query}
                 onChange={event => setQuery(event.target.value)}
-                placeholder="Search ID, customer, location..."
+                placeholder="Search request ID, driver ID, location..."
                 aria-label="Search requests"
               />
             </label>
@@ -689,9 +617,16 @@ function RequestsPage() {
               >
                 <option value="All">All statuses</option>
                 <option value="Created">Created</option>
-                <option value="Bidding">Bidding</option>
-                <option value="Bid selected">Bid selected</option>
+                <option value="Matching">Matching</option>
+                <option value="Open for bids">Open for bids</option>
+                <option value="Awaiting payment">Awaiting payment</option>
+                <option value="Booked">Booked</option>
+                <option value="On the way">On the way</option>
+                <option value="In progress">In progress</option>
+                <option value="Completed">Completed</option>
                 <option value="Cancelled">Cancelled</option>
+                <option value="Expired">Expired</option>
+                <option value="Disputed">Disputed</option>
               </select>
             </label>
           </div>
@@ -701,9 +636,8 @@ function RequestsPage() {
               <thead>
                 <tr>
                   <th>Request</th>
-                  <th>Customer / Vehicle</th>
+                  <th>Driver ID / Vehicle</th>
                   <th>Service / Location</th>
-                  <th>Photos</th>
                   <th>Bids</th>
                   <th>Status</th>
                 </tr>
@@ -738,12 +672,6 @@ function RequestsPage() {
                       <strong>{request.service}</strong>
                       <small className="rf-cell-sub">{request.location}</small>
                     </td>
-                    <td>
-                      <span className="rf-photo-count">
-                        <ImageIcon size={14} />
-                        {request.photos.length}
-                      </span>
-                    </td>
                     <td>{request.bids.length}</td>
                     <td><Status value={request.status} /></td>
                   </tr>
@@ -752,15 +680,13 @@ function RequestsPage() {
             </table>
           </div>
 
-          {filtered.length === 0 && (
+          {filtered.length === 0 && !loading && !error && (
             <div className="rf-empty">
-              No requests match your search or status filter.
+              {requests.length === 0 ? 'No service requests have been created yet.' : 'No requests match your search or status filter.'}
             </div>
           )}
 
-          <div className="rf-table-footer">
-            Showing {filtered.length} of {requests.length} demo requests
-          </div>
+          <div className="rf-table-footer">Showing {filtered.length} of {requests.length} backend requests</div>
         </section>
 
         {selectedRequest && (
@@ -788,8 +714,8 @@ function RequestsPage() {
               <div className="rf-detail-section">
                 <h3><UsersRound size={17} /> Driver Information</h3>
                 <div className="rf-info-row">
-                  <span>Customer</span>
-                  <strong>{selectedRequest.customer}</strong>
+                  <span>Driver ID</span>
+                  <strong title={selectedRequest.driverId}>{selectedRequest.driverId}</strong>
                 </div>
                 <div className="rf-info-row">
                   <span>Vehicle</span>
@@ -809,47 +735,6 @@ function RequestsPage() {
                 </div>
                 <p className="rf-description">
                   {selectedRequest.description}
-                </p>
-              </div>
-
-              <div className="rf-detail-section">
-                <h3>
-                  <ImageIcon size={18} />
-                  Damage Photos ({selectedRequest.photos.length})
-                </h3>
-
-                {selectedRequest.photos.length > 0 ? (
-                  <div className="rf-photo-grid">
-                    {selectedRequest.photos.map((photo, index) => (
-                      <div className="rf-photo" key={`${photo.name}-${index}`}>
-                        {photo.url ? (
-                          <a
-                            href={photo.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            aria-label={`Open ${photo.name}`}
-                          >
-                            <img src={photo.url} alt={photo.name} />
-                          </a>
-                        ) : (
-                          <div className="rf-photo-placeholder">
-                            <FileImage size={28} />
-                            <span>Demo attachment</span>
-                          </div>
-                        )}
-                        <small title={photo.name}>{photo.name}</small>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="rf-note">
-                    No images attached to this request.
-                  </p>
-                )}
-
-                <p className="rf-attachment-note">
-                  Actual photo previews will appear here once image
-                  URLs are supplied by the backend.
                 </p>
               </div>
 
@@ -896,7 +781,7 @@ function RequestsPage() {
                           <div className="rf-bid-provider">
                             <strong>{bid.provider}</strong>
                             <span>
-                              {bid.type} · ★ {bid.rating}
+                              Provider ID · {bid.providerId}
                             </span>
                           </div>
                           <Status value={bid.status} />
@@ -913,6 +798,7 @@ function RequestsPage() {
                             <strong>{bid.eta} min</strong>
                           </div>
                         </div>
+                        {bid.note && <p className="rf-note">{bid.note}</p>}
                         {bid.status === 'Accepted' && (
                           <div className="rf-winning-message">
                             <CheckCircle2 size={16} />
@@ -938,18 +824,6 @@ function RequestsPage() {
                       <p>{selectedRequest.createdAt}</p>
                     </div>
                   </div>
-
-                  {selectedRequest.photos.length > 0 && (
-                    <div className="rf-timeline-item">
-                      <span className="rf-timeline-dot" />
-                      <div>
-                        <strong>Damage evidence attached</strong>
-                        <p>
-                          {selectedRequest.photos.length} image records
-                        </p>
-                      </div>
-                    </div>
-                  )}
 
                   {selectedRequest.bids.length > 0 && (
                     <div className="rf-timeline-item">
@@ -999,5 +873,11 @@ function RequestsPage() {
 }
 
 export function App() {
-  return <AppShell />;
+  return <AdminAuthProvider><AuthenticatedAdminApp /></AdminAuthProvider>;
+}
+
+function AuthenticatedAdminApp() {
+  const { status } = useAdminAuth();
+  if (status !== 'authenticated') return <AdminSignIn />;
+  return <AdminDataProvider><AppShell /></AdminDataProvider>;
 }

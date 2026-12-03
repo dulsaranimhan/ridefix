@@ -73,6 +73,17 @@ pnpm --filter driver-mobile dev      # scan the QR code with Expo Go
 pnpm --filter provider-mobile dev
 ```
 
+Admin Web reads the latest requests from `GET /requests/admin` and bids from `GET /bids/admin`.
+Both routes verify a Supabase access token and require `app_metadata.role=admin`; they remain
+disabled when `NODE_ENV=production`. Set `VITE_SUPABASE_URL` and
+`VITE_SUPABASE_PUBLISHABLE_KEY` in `apps/admin-web/.env`, and set the matching
+`SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in the root `.env` for the backend services.
+Use `SUPABASE_SECRET_KEY` only with the local admin-role provisioning script; it is not passed to
+the browser or service containers. Create the admin user in Supabase Auth, then run
+`node --env-file=.env apps/admin-web/scripts/grant-admin.mjs <email>`. Rebuild the request and
+bidding services after changing backend configuration. The dashboard refreshes every five seconds.
+Profile lookups are not implemented, so it shows driver and provider IDs where names are unavailable.
+
 Useful root scripts: `pnpm build`, `pnpm dev`, `pnpm test`, `pnpm lint`, `pnpm format`.
 Run one workspace with a filter, for example `pnpm --filter request-service dev` (from milestone 3).
 

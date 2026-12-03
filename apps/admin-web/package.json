@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.118.0",
     "@ridefix/ui-tokens": "workspace:*",
     "lucide-react": "^1.66.0",
     "react": "19.3.0",

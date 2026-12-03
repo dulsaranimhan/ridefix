@@ -66,6 +66,29 @@ describe(SERVICE_NAME, () => {
     expect(res.body).toMatchObject({ status: 'ok', service: SERVICE_NAME });
   });
 
+  it('GET /bids/admin lists current bid statuses for the local admin prototype', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [] }); // expire overdue submissions
+    mockQuery.mockResolvedValueOnce({ rows: [{ id: BID_ID, status: 'Accepted' }] });
+
+    const res = await request(buildApp()).get('/bids/admin');
+
+    expect(res.status).toBe(200);
+    expect(res.body.bids[0].status).toBe('Accepted');
+    expect(mockQuery.mock.calls[1][0]).toContain('LIMIT 1000');
+  });
+
+  it('disables the local admin bid read route in production', async () => {
+    const previous = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      const res = await request(buildApp()).get('/bids/admin');
+      expect(res.status).toBe(404);
+      expect(mockQuery).not.toHaveBeenCalled();
+    } finally {
+      process.env.NODE_ENV = previous;
+    }
+  });
+
   describe('POST /bids', () => {
     it('creates a bid on an open request', async () => {
       mockFetch.mockResolvedValueOnce(requestResponse());

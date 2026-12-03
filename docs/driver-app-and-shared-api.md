@@ -104,20 +104,22 @@ offline provider, and it does not filter requests by distance.
 ### Admin Web settings and calls
 
 ```
-VITE_API_BASE_URL=http://<host LAN IP>:8000
+VITE_API_BASE_URL=http://localhost:8000
 ```
 
-| Need                | Call                                                                     |
-| ------------------- | ------------------------------------------------------------------------ |
-| Bids by status      | `GET /bids?status=Submitted` (or Accepted, Rejected, Expired, Withdrawn) |
-| Bids on a request   | `GET /bids?requestId=<uuid>`                                             |
-| Bids by a provider  | `GET /bids?providerId=<uuid>`                                            |
-| Open requests       | `GET /requests/open`                                                     |
-| One request         | `GET /requests/{id}`                                                     |
-| A driver's requests | `GET /requests?driverId=<uuid>`                                          |
+The local Admin Web prototype polls these read-only routes every five seconds:
 
-There is no endpoint yet that lists all requests, users, or payments. Adding one should wait for admin
-authentication, because the API is otherwise open to anyone who can reach it.
+| Need                       | Call                         |
+| -------------------------- | ---------------------------- |
+| Latest 500 requests        | `GET /requests/admin`        |
+| Latest 1000 provider bids  | `GET /bids/admin`            |
+
+The bid record includes provider name/ID, price, ETA and status. Accepting a bid changes it to
+`Accepted`, marks other submitted bids on the same request `Rejected`, and books the request, so the
+dashboard can show which offer the driver chose. These broad admin reads require a Supabase access
+token for a user with `app_metadata.role=admin` and remain disabled when `NODE_ENV=production`.
+User/profile directories and payment administration remain unimplemented, so the dashboard displays
+stored driver and provider IDs instead of profile data.
 
 A browser app must be served from an origin in the Kong `cors` list in `infra/kong/kong.yml`, currently
 `http://localhost:5173`, `:8081`, and `:8082`. Opening the page through a LAN IP origin is blocked until

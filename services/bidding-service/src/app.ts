@@ -74,6 +74,21 @@ async function requireDriversOpenRequest(requestId: string, driverId: string) {
 
 export function buildApp() {
   return createServiceApp({ name: SERVICE_NAME }, (app) => {
+    // Local prototype read model for Admin Web. Enable authorization before production use.
+    app.get('/bids/admin', async (_req: Request, res: Response) => {
+      if (process.env.NODE_ENV === 'production') {
+        throw new HttpError(404, 'not_found', 'Not found');
+      }
+      await closeExpiredBids();
+      const result = await pool.query(
+        `SELECT ${BID_COLUMNS}
+         FROM bids
+         ORDER BY created_at DESC
+         LIMIT 1000`,
+      );
+      res.status(200).json({ bids: result.rows });
+    });
+
     app.post('/bids', async (req: Request, res: Response) => {
       const body = (req.body ?? {}) as Record<string, unknown>;
       const requestId = requireUuid(body.requestId, 'invalid_request_id', 'requestId');

@@ -24,6 +24,8 @@ x-service: &service
     TRACKING_SERVICE_URL: http://tracking-service:4004
     PAYMENT_SERVICE_URL: http://payment-service:4005
     NOTIFICATION_SERVICE_URL: http://notification-service:4006
+    SUPABASE_URL: ${SUPABASE_URL:-}
+    SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:-}
   healthcheck:
     test: ['CMD-SHELL', 'wget -qO- http://localhost:$$PORT/health || exit 1']
     interval: 10s

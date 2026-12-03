@@ -11,6 +11,24 @@ servers:
   - url: http://localhost:8000
     description: Through Kong. From another device, use the host's LAN IP.
 paths:
+  /bids/admin:
+    get:
+      summary: List recent bids for the local Admin Web prototype
+      description: Local development only. This route is disabled when NODE_ENV=production; add admin authentication and authorization before production use. Expired submitted bids are marked expired before the response.
+      responses:
+        '200':
+          description: Up to 1000 bids ordered newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [bids]
+                properties:
+                  bids:
+                    type: array
+                    items: { $ref: '#/components/schemas/Bid' }
+        '404': { description: Disabled in production }
+        '500': { $ref: '#/components/responses/ServerError' }
   /bids:
     post:
       summary: Submit a bid on an open request

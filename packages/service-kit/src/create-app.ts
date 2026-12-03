@@ -1,4 +1,5 @@
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
+import { requireAdmin } from './admin-auth';
 
 export interface ServiceInfo {
   /** Service name shown in health checks and logs, e.g. "request-service". */
@@ -28,6 +29,15 @@ export function createServiceApp(
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '100kb' }));
+
+  // These local prototype read routes expose all requests/bids, so they require a verified admin.
+  app.use((req, res, next) => {
+    if (process.env.NODE_ENV === 'production') return next();
+    if (req.method === 'GET' && (req.path === '/requests/admin' || req.path === '/bids/admin')) {
+      return requireAdmin(req, res, next);
+    }
+    return next();
+  });
 
   app.get('/health', (_req, res) => {
     res.json({

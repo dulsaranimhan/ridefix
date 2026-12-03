@@ -852,6 +852,26 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 }
 
 .rf-admin-note svg { flex-shrink: 0; }
+.rf-admin-error, .rf-admin-loading { margin: 0 0 16px; padding: 12px 14px; border-radius: 10px; font-size: 13px; }
+.rf-admin-error { display: flex; align-items: center; justify-content: space-between; gap: 16px; color: #9f1239; background: #fff1f2; border: 1px solid #fecdd3; }
+.rf-admin-loading { color: #475569; background: #f8fafc; border: 1px solid #e2e8f0; }
+.rf-retry-button { flex: 0 0 auto; padding: 6px 11px; border: 1px solid #e11d48; border-radius: 7px; color: #9f1239; background: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.rf-table-state { padding: 28px 16px; color: #64748b; text-align: center; }
+.rf-signout { display: inline-flex; align-items: center; gap: 7px; border: 0; color: #536274; background: transparent; font: inherit; cursor: pointer; }
+.rf-auth-page { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: #f3f5f8; }
+.rf-auth-card { width: min(100%, 430px); padding: 34px; border: 1px solid #e2e8f0; border-radius: 16px; background: #fff; box-shadow: 0 18px 45px rgba(15, 23, 42, .08); }
+.rf-auth-brand { display: flex; align-items: center; gap: 11px; color: #172033; font-size: 21px; }
+.rf-auth-brand > strong > span { color: #f97316; }
+.rf-auth-mark { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; color: #fff; background: #f97316; font-weight: 800; }
+.rf-auth-kicker { margin: 28px 0 7px; color: #f97316; font-size: 11px; font-weight: 700; letter-spacing: .14em; }
+.rf-auth-card h1 { margin: 0; color: #172033; font-size: 27px; }
+.rf-auth-copy { margin: 8px 0 22px; color: #64748b; line-height: 1.5; }
+.rf-auth-form { display: grid; gap: 16px; }
+.rf-auth-form label { display: grid; gap: 7px; color: #334155; font-size: 13px; font-weight: 600; }
+.rf-auth-form input { min-height: 42px; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; color: #172033; background: #fff; font: inherit; }
+.rf-auth-form input:focus { outline: 2px solid #fdba74; border-color: #f97316; }
+.rf-auth-form button:disabled { opacity: .65; cursor: wait; }
+.rf-auth-footnote { margin: 18px 0 0; color: #64748b; font-size: 12px; line-height: 1.5; }
 .rf-overlay { display: none; }
 
 /* Responsive */

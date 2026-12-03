@@ -127,6 +127,28 @@ describe(SERVICE_NAME, () => {
     expect(res.body.requests).toHaveLength(1);
   });
 
+  it('GET /requests/admin lists recent requests for the local admin prototype', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [{ id: '650e8400-e29b-41d4-a716-446655440000' }] });
+
+    const res = await request(buildApp()).get('/requests/admin');
+
+    expect(res.status).toBe(200);
+    expect(res.body.requests).toHaveLength(1);
+    expect(mockQuery.mock.calls[0][0]).toContain('LIMIT 500');
+  });
+
+  it('disables the local admin request read route in production', async () => {
+    const previous = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      const res = await request(buildApp()).get('/requests/admin');
+      expect(res.status).toBe(404);
+      expect(mockQuery).not.toHaveBeenCalled();
+    } finally {
+      process.env.NODE_ENV = previous;
+    }
+  });
+
   it('POST /requests/:id/cancel cancels an eligible request', async () => {
     mockQuery.mockResolvedValueOnce({
       rows: [{ id: '650e8400-e29b-41d4-a716-446655440000', status: 'Cancelled' }],
