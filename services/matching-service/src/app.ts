@@ -1,5 +1,6 @@
 import { createServiceApp, HttpError } from '@ridefix/service-kit';
 import { pool } from './db';
+import { findNearbyProviders, parseNearbyQuery } from './nearby';
 
 export const SERVICE_NAME = 'matching-service';
 
@@ -56,6 +57,13 @@ export function buildApp() {
         [providerId, isAvailable],
       );
       res.json({ availability: result.rows[0] });
+    });
+
+    // Online providers near a point, nearest first: GET /matching/nearby?lat=6.92&lng=79.86&radiusKm=5
+    app.get('/matching/nearby', async (req, res) => {
+      const query = parseNearbyQuery(req.query);
+      const providers = await findNearbyProviders(query);
+      res.json({ radiusKm: query.radiusKm, providers });
     });
 
     app.get('/matching/route', async (req, res, next) => {
