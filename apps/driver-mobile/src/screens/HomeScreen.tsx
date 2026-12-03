@@ -285,6 +285,12 @@ export function HomeScreen() {
           <LiveTracking
             provider={provider}
             status={status === 'On the way' ? 'On the way' : 'Booked'}
+            requestId={statusRequest.id}
+            providerId={statusRequest.providerId}
+            driverLocation={{
+              lat: statusRequest.locationLatitude,
+              lng: statusRequest.locationLongitude,
+            }}
             onBack={route === 'tracking' ? back : goHome}
           />
         );

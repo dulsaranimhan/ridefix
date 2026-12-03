@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { fontSize, fontWeight, radius, spacing } from '@ridefix/ui-tokens';
 import { OutlineButton, PrimaryButton } from '../../components/PrimaryButton';
-import { PrototypeMap } from '../../components/PrototypeMap';
+import { LiveMap } from '../../components/live-map/LiveMap';
+import { distanceKm, useProviderLocation } from '../../lib/provider-location';
 import { ErrorText, FlowScreen, Muted } from '../../components/Screen';
 import { ProviderAvatar, Rating } from '../../components/parts';
 import { formatDateTime, formatTime } from '../../lib/driver-data';
@@ -201,15 +202,23 @@ export type TrackStatus = (typeof TRACK_STEPS)[number];
 export function LiveTracking({
   provider,
   status,
+  requestId,
+  providerId,
+  driverLocation,
   onBack,
   footer,
 }: {
   provider: ProviderCardInfo;
   status: TrackStatus;
+  requestId: string;
+  providerId: string | null;
+  driverLocation: { lat: number; lng: number };
   onBack: () => void;
   footer?: React.ReactNode;
 }) {
   const current = TRACK_STEPS.indexOf(status);
+  const live = useProviderLocation(requestId, providerId);
+  const away = live.location ? distanceKm(live.location, driverLocation) : null;
   return (
     <FlowScreen
       title="Live Tracking"
@@ -217,12 +226,13 @@ export function LiveTracking({
       onBack={onBack}
       footer={footer}
     >
-      <PrototypeMap
-        height={300}
-        mode="route"
-        note="Prototype map · mock tracking"
-        label={provider.etaMinutes !== undefined ? `${provider.etaMinutes} min ETA` : undefined}
-      />
+      <LiveMap height={300} driver={driverLocation} provider={live.location} />
+      <Muted>
+        {live.location && away !== null
+          ? `Provider is about ${away.toFixed(1)} km away · updated ${formatTime(live.location.at.toISOString())}`
+          : 'Waiting for the provider’s location…'}
+      </Muted>
+      {!!live.error && <Muted>{live.error}</Muted>}
       <ProviderCard provider={provider} />
       <View style={styles.track}>
         {TRACK_STEPS.map((step, index) => (
