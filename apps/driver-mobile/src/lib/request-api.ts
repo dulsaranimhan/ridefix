@@ -69,6 +69,11 @@ export function setAuthToken(token: string | null) {
   authToken = token;
 }
 
+/** The current token, for connections that are not plain API calls (the tracking socket). */
+export function getAuthToken(): string | null {
+  return authToken;
+}
+
 const REQUEST_TIMEOUT_MS = 10_000;
 const apiBaseUrl = config.apiBaseUrl.replace(/\/+$/, '');
 const LOOPBACK_URL = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/i;
