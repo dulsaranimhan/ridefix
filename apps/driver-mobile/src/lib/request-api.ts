@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import { config } from '../config';
+import { auth } from './auth';
 
 export type RequestStatus =
   | 'Created'
@@ -70,7 +71,12 @@ export async function requestApi<T>(path: string, init?: RequestInit): Promise<T
     response = await fetch(`${apiBaseUrl}${path}`, {
       ...init,
       signal: controller.signal,
-      headers: { 'Content-Type': 'application/json', ...init?.headers },
+      headers: {
+        'Content-Type': 'application/json',
+        // Every RideFix API call carries the signed-in user's token.
+        ...(auth.token() ? { Authorization: `Bearer ${auth.token()}` } : {}),
+        ...init?.headers,
+      },
     });
   } catch {
     throw new Error(
@@ -80,6 +86,10 @@ export async function requestApi<T>(path: string, init?: RequestInit): Promise<T
     clearTimeout(timer);
   }
 
+  if (response.status === 401) {
+    auth.expired();
+    throw new Error('Your session has ended. Please sign in again from Profile.');
+  }
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as ApiErrorBody;
     throw new Error(body.error?.message ?? `Request failed (${response.status})`);

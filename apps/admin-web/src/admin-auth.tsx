@@ -1,17 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { createClient } from '@supabase/supabase-js';
-import type { Session } from '@supabase/supabase-js';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL ?? '';
-const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY || '';
-const supabase = supabaseUrl && supabaseKey
-  ? createClient(supabaseUrl, supabaseKey, {
-      auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
-    })
-  : null;
+// Admin sign-in uses RideFix's own auth-service through Kong (POST /auth/login, GET /auth/me).
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/+$/, '');
+// Kept for this browser tab only, so closing the tab signs the admin out.
+const TOKEN_KEY = 'ridefix.admin.token';
 
-type AuthStatus = 'checking' | 'missing-config' | 'signed-out' | 'not-admin' | 'authenticated';
+type AuthStatus = 'checking' | 'signed-out' | 'not-admin' | 'authenticated';
+type AuthUser = { id: string; email: string; fullName: string; role: 'driver' | 'provider' | 'admin' };
 type AdminAuthValue = {
   status: AuthStatus;
   email: string;
@@ -19,6 +15,8 @@ type AdminAuthValue = {
   error: string;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Call when an API answers 401: the token has expired or the account was blocked. */
+  sessionExpired: () => void;
 };
 
 const AdminAuthContext = createContext<AdminAuthValue | null>(null);
@@ -29,84 +27,104 @@ export function useAdminAuth() {
   return value;
 }
 
-async function isAdminSession(session: Session) {
-  if (!supabase) return false;
-  const { data, error } = await supabase.auth.getClaims(session.access_token);
-  if (error || !data?.claims) return false;
-  const metadata = data.claims.app_metadata as { role?: unknown } | undefined;
-  return metadata?.role === 'admin';
+function readStoredToken(): string | null {
+  try { return window.sessionStorage.getItem(TOKEN_KEY); } catch { return null; }
+}
+function storeToken(token: string | null) {
+  try {
+    if (token) window.sessionStorage.setItem(TOKEN_KEY, token);
+    else window.sessionStorage.removeItem(TOKEN_KEY);
+  } catch { /* storage unavailable: the session lasts until reload */ }
+}
+
+async function readError(response: Response, fallback: string) {
+  try {
+    const body = (await response.json()) as { error?: { message?: string } };
+    return body.error?.message ?? fallback;
+  } catch { return fallback; }
 }
 
 export function AdminAuthProvider({ children }: { children: ReactNode }) {
-  const [status, setStatus] = useState<AuthStatus>(supabase ? 'checking' : 'missing-config');
+  const [status, setStatus] = useState<AuthStatus>('checking');
   const [email, setEmail] = useState('');
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [error, setError] = useState('');
 
-  const acceptSession = useCallback(async (session: Session | null) => {
-    if (!session || !supabase) {
-      setEmail('');
+  const accept = useCallback((token: string, user: AuthUser) => {
+    if (user.role !== 'admin') {
+      storeToken(null);
       setAccessToken(null);
-      setStatus(supabase ? 'signed-out' : 'missing-config');
+      setEmail(user.email);
+      setError('This account is not an administrator. Admin accounts are created with the seed:admin script.');
+      setStatus('not-admin');
       return;
     }
-    try {
-      if (await isAdminSession(session)) {
-        setEmail(session.user.email ?? 'Administrator');
-        setAccessToken(session.access_token);
-        setError('');
-        setStatus('authenticated');
-      } else {
-        setEmail(session.user.email ?? '');
-        setAccessToken(null);
-        setError('This account does not have admin access. Ask a project administrator to grant the admin role.');
-        setStatus('not-admin');
-      }
-    } catch {
-      setEmail('');
-      setAccessToken(null);
-      setError('Could not verify your Supabase session. Check your connection and try again.');
-      setStatus('signed-out');
-    }
+    storeToken(token);
+    setAccessToken(token);
+    setEmail(user.email);
+    setError('');
+    setStatus('authenticated');
   }, []);
 
+  // On page load, reuse a saved token if auth-service still accepts it.
   useEffect(() => {
-    if (!supabase) return;
+    const saved = readStoredToken();
+    if (!saved) { setStatus('signed-out'); return; }
     let active = true;
-    void supabase.auth.getSession().then(({ data }) => {
-      if (active) void acceptSession(data.session);
-    });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      // Defer SDK calls until after the auth callback releases its internal lock.
-      queueMicrotask(() => { if (active) void acceptSession(session); });
-    });
-    return () => { active = false; subscription.unsubscribe(); };
-  }, [acceptSession]);
+    void fetch(`${API_BASE}/auth/me`, { headers: { Authorization: `Bearer ${saved}` } })
+      .then(async (response) => {
+        if (!active) return;
+        if (!response.ok) { storeToken(null); setStatus('signed-out'); return; }
+        const body = (await response.json()) as { user: AuthUser };
+        accept(saved, body.user);
+      })
+      .catch(() => { if (active) setStatus('signed-out'); });
+    return () => { active = false; };
+  }, [accept]);
 
   const signIn = useCallback(async (inputEmail: string, password: string) => {
-    if (!supabase) return;
     setError('');
     setStatus('checking');
-    const { data, error: signInError } = await supabase.auth.signInWithPassword({
-      email: inputEmail.trim(), password,
-    });
-    if (signInError || !data.session) {
-      setError(signInError?.message ?? 'Sign-in failed.');
+    let response: Response;
+    try {
+      response = await fetch(`${API_BASE}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: inputEmail.trim(), password }),
+      });
+    } catch {
+      setError(`Could not reach RideFix at ${API_BASE}. Start the backend (docker compose up) and try again.`);
       setStatus('signed-out');
       return;
     }
-    await acceptSession(data.session);
-  }, [acceptSession]);
+    if (!response.ok) {
+      setError(await readError(response, 'Sign-in failed.'));
+      setStatus('signed-out');
+      return;
+    }
+    const body = (await response.json()) as { token: string; user: AuthUser };
+    accept(body.token, body.user);
+  }, [accept]);
 
   const signOut = useCallback(async () => {
-    if (supabase) await supabase.auth.signOut();
+    storeToken(null);
     setEmail('');
     setAccessToken(null);
     setError('');
     setStatus('signed-out');
   }, []);
 
-  const value = useMemo(() => ({ status, email, accessToken, error, signIn, signOut }), [status, email, accessToken, error, signIn, signOut]);
+  const sessionExpired = useCallback(() => {
+    storeToken(null);
+    setAccessToken(null);
+    setError('Your session has ended. Please sign in again.');
+    setStatus('signed-out');
+  }, []);
+
+  const value = useMemo(
+    () => ({ status, email, accessToken, error, signIn, signOut, sessionExpired }),
+    [status, email, accessToken, error, signIn, signOut, sessionExpired],
+  );
   return <AdminAuthContext.Provider value={value}>{children}</AdminAuthContext.Provider>;
 }
 
@@ -128,17 +146,14 @@ export function AdminSignIn() {
         <p className="rf-auth-kicker">OPERATIONS</p>
         <h1 id="admin-sign-in-title">Admin sign in</h1>
         <p className="rf-auth-copy">Sign in with an administrator account for this RideFix project.</p>
-        {status === 'missing-config' && <div className="rf-admin-error" role="alert">Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in apps/admin-web/.env, then restart Vite.</div>}
         {error && <div className="rf-admin-error" role="alert">{error}</div>}
-        {status === 'not-admin' && <button className="rf-link-button" type="button" onClick={() => void signOut()}>Sign out and use another account</button>}
-        {status !== 'missing-config' && (
-          <form className="rf-auth-form" onSubmit={(event) => void submit(event)}>
-            <label>Email address<input autoComplete="username" type="email" value={email} onChange={event => setEmail(event.target.value)} required /></label>
-            <label>Password<input autoComplete="current-password" type="password" value={password} onChange={event => setPassword(event.target.value)} required /></label>
-            <button className="rf-primary rf-full" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-          </form>
-        )}
-        <p className="rf-auth-footnote">Admin accounts are provisioned by a project administrator; public admin sign-up is disabled.</p>
+        {status === 'not-admin' && <button className="rf-link-button" type="button" onClick={() => void signOut()}>Use another account</button>}
+        <form className="rf-auth-form" onSubmit={(event) => void submit(event)}>
+          <label>Email address<input autoComplete="username" type="email" value={email} onChange={event => setEmail(event.target.value)} required /></label>
+          <label>Password<input autoComplete="current-password" type="password" value={password} onChange={event => setPassword(event.target.value)} required /></label>
+          <button className="rf-primary rf-full" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+        </form>
+        <p className="rf-auth-footnote">Admin accounts are created by a project administrator with the auth-service seed:admin script; public admin sign-up is disabled.</p>
       </section>
     </main>
   );

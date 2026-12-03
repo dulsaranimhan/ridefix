@@ -5,8 +5,8 @@
 #
 # Login: auth-service issues RideFix JWTs at /auth/register and /auth/login, and every service
 # checks them with service-kit's currentUser middleware.
-# NOT DONE YET: Kong's own jwt plugin. It is switched on in a later milestone, after the apps send
-# tokens. Until then Kong does NOT reject requests without a token.
+# NOT DONE YET: Kong's own jwt plugin (optional extra layer; every service already checks the
+# token). Until then Kong itself does NOT reject requests without a token.
 _format_version: '3.0'
 
 services:

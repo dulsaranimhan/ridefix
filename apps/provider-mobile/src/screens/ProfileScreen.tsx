@@ -1,6 +1,6 @@
 import { Alert, Pressable, StyleSheet, Text } from 'react-native';
 import { Card, Muted, Screen } from '../components/Screen';
-import { supabase } from '../lib/supabase';
+import { auth } from '../lib/auth';
 import { colors, fontSize, fontWeight, spacing } from '@ridefix/ui-tokens';
 
 export function ProfileScreen() {
@@ -10,13 +10,7 @@ export function ProfileScreen() {
       {
         text: 'Logout',
         style: 'destructive',
-        onPress: async () => {
-          const { error } = await supabase.auth.signOut();
-
-          if (error) {
-            Alert.alert('Logout failed', error.message);
-          }
-        },
+        onPress: () => auth.signOut(),
       },
     ]);
   }

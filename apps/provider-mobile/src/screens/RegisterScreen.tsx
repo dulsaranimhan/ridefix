@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { colors, fontSize, fontWeight, spacing } from '@ridefix/ui-tokens';
-import { supabase } from '../lib/supabase';
+import { auth } from '../lib/auth';
 
 type Props = {
   onLogin: () => void;
@@ -27,37 +27,22 @@ export function RegisterScreen({ onLogin }: Props) {
       return;
     }
 
-    if (password.length < 6) {
-      Alert.alert('Weak password', 'Password must contain at least 6 characters.');
+    if (password.length < 8) {
+      Alert.alert('Weak password', 'Password must contain at least 8 characters.');
       return;
     }
 
     setLoading(true);
-
-    const { data, error } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-      options: {
-        data: {
-          full_name: name.trim(),
-          role: 'provider',
-        },
-      },
-    });
-
-    setLoading(false);
-
-    if (error) {
-      Alert.alert('Registration failed', error.message);
-      return;
-    }
-
-    if (!data.session) {
+    try {
+      // Signs in straight away; App.tsx switches to the provider tabs.
+      await auth.register({ email, password, fullName: name.trim() });
+    } catch (error) {
       Alert.alert(
-        'Check your email',
-        'Your account was created. Please verify your email, then sign in.',
+        'Registration failed',
+        error instanceof Error ? error.message : 'Could not create the account.',
       );
-      onLogin();
+    } finally {
+      setLoading(false);
     }
   }
 

@@ -8,12 +8,12 @@ import { OutlineButton, PrimaryButton } from '../components/PrimaryButton';
 import { Card, ErrorText, Muted } from '../components/Screen';
 import { TextField } from '../components/parts';
 import { useDriverData } from '../lib/driver-data';
-import { supabase } from '../lib/supabase';
+import { auth } from '../lib/auth';
 import { ui } from '../theme';
 import { RequestHistory } from './RequestHistory';
 
 function SignInCard() {
-  const { authConfigured } = useDriverData();
+  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSignUp, setIsSignUp] = useState(false);
@@ -22,35 +22,32 @@ function SignInCard() {
   const [isError, setIsError] = useState(false);
 
   async function submitAuth() {
-    if (!supabase) return;
     setBusy(true);
     setMessage('');
-    const result = isSignUp
-      ? await supabase.auth.signUp({ email: email.trim(), password })
-      : await supabase.auth.signInWithPassword({ email: email.trim(), password });
-    setBusy(false);
-    setIsError(!!result.error);
-    if (result.error) {
-      setMessage(result.error.message);
-    } else if (isSignUp && !result.data.session) {
-      setMessage('Check your email to confirm your account, then sign in.');
-    } else {
+    try {
+      if (isSignUp) await auth.register({ email, password, fullName: fullName.trim() });
+      else await auth.signIn(email, password);
+      setIsError(false);
       setPassword('');
+    } catch (error) {
+      setIsError(true);
+      setMessage(error instanceof Error ? error.message : 'Sign-in failed.');
+    } finally {
+      setBusy(false);
     }
-  }
-
-  if (!authConfigured) {
-    return (
-      <Card>
-        <Muted>
-          Sign-in is not configured yet. You can keep browsing the app without an account.
-        </Muted>
-      </Card>
-    );
   }
 
   return (
     <Card style={styles.authCard}>
+      {isSignUp && (
+        <TextField
+          label="Full name"
+          autoCapitalize="words"
+          onChangeText={setFullName}
+          placeholder="Your name"
+          value={fullName}
+        />
+      )}
       <TextField
         label="Email"
         autoCapitalize="none"
@@ -63,14 +60,14 @@ function SignInCard() {
         label="Password"
         autoCapitalize="none"
         onChangeText={setPassword}
-        placeholder="At least 6 characters"
+        placeholder="At least 8 characters"
         secureTextEntry
         value={password}
       />
       <PrimaryButton
         title={busy ? 'Please wait…' : isSignUp ? 'Create account' : 'Sign in'}
         onPress={() => void submitAuth()}
-        disabled={busy || !email.trim() || password.length < 6}
+        disabled={busy || !email.trim() || password.length < 8 || (isSignUp && !fullName.trim())}
       />
       {busy && <ActivityIndicator color={ui.orange} />}
       <Text
@@ -104,10 +101,9 @@ export function ProfileScreen() {
     );
   }
 
-  async function signOut() {
-    if (!supabase) return;
-    const { error } = await supabase.auth.signOut();
-    setNotice(error?.message ?? '');
+  function signOut() {
+    auth.signOut();
+    setNotice('');
   }
 
   const bookings = requests.filter((request) => request.providerId).length;
@@ -180,7 +176,6 @@ export function ProfileScreen() {
               <View style={styles.heroText}>
                 <Text style={styles.name}>{user ? displayName : 'Welcome to RideFix'}</Text>
                 <Text style={styles.heroDetail}>{user?.email ?? 'Sign in to send requests'}</Text>
-                {!!user?.phone && <Text style={styles.heroDetail}>{user.phone}</Text>}
               </View>
             </View>
             {user && (

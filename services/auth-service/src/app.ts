@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import { createServiceApp, HttpError } from '@ridefix/service-kit';
+import { createServiceApp, HttpError, requireRole, userId } from '@ridefix/service-kit';
 import type { Request } from 'express';
 import { pool } from './db';
 import { signToken, verifyToken, type UserRole } from './tokens';
@@ -16,6 +16,9 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Admins are created with the seed script, never through the public register endpoint. */
 const SELF_REGISTER_ROLES: UserRole[] = ['driver', 'provider'];
 const UNIQUE_VIOLATION = '23505';
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const USER_STATUSES = ['active', 'blocked'] as const;
+const LIST_LIMIT = 1000;
 
 const USER_COLUMNS = `
   id,
@@ -159,6 +162,56 @@ export function buildApp() {
       if (!user) throw new HttpError(401, 'invalid_token', 'Token is invalid or expired');
       requireActive(user);
       res.json({ user });
+    });
+
+    // Admin Web: list drivers and providers (never password hashes). Optional ?role= and ?status=.
+    app.get('/auth/users', ...requireRole('admin'), async (req, res) => {
+      const { role, status } = req.query;
+      const conditions: string[] = [];
+      const values: unknown[] = [];
+      if (role !== undefined) {
+        if (role !== 'driver' && role !== 'provider' && role !== 'admin') {
+          throw new HttpError(400, 'invalid_role', 'role must be driver, provider or admin');
+        }
+        values.push(role);
+        conditions.push(`role = $${values.length}`);
+      }
+      if (status !== undefined) {
+        if (!USER_STATUSES.includes(status as (typeof USER_STATUSES)[number])) {
+          throw new HttpError(400, 'invalid_status', 'status must be active or blocked');
+        }
+        values.push(status);
+        conditions.push(`status = $${values.length}`);
+      }
+      const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+      const result = await pool.query<PublicUser>(
+        `SELECT ${USER_COLUMNS} FROM users ${where} ORDER BY created_at DESC LIMIT ${LIST_LIMIT}`,
+        values,
+      );
+      res.json({ users: result.rows });
+    });
+
+    // Admin Web: block or unblock a driver or provider. Blocked users cannot log in.
+    app.patch('/auth/users/:id/status', ...requireRole('admin'), async (req, res) => {
+      const id = req.params.id;
+      if (typeof id !== 'string' || !UUID_PATTERN.test(id)) {
+        throw new HttpError(400, 'invalid_user_id', 'A valid user ID UUID is required');
+      }
+      const status = (req.body as { status?: unknown } | undefined)?.status;
+      if (!USER_STATUSES.includes(status as (typeof USER_STATUSES)[number])) {
+        throw new HttpError(400, 'invalid_status', 'status must be active or blocked');
+      }
+      if (id === userId(req)) {
+        throw new HttpError(409, 'cannot_change_self', 'You cannot block your own account');
+      }
+      const result = await pool.query<PublicUser>(
+        `UPDATE users SET status = $2 WHERE id = $1 AND role <> 'admin' RETURNING ${USER_COLUMNS}`,
+        [id, status],
+      );
+      if (!result.rows[0]) {
+        throw new HttpError(404, 'user_not_found', 'No driver or provider with this ID');
+      }
+      res.json({ user: result.rows[0] });
     });
   });
 }

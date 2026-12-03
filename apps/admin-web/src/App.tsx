@@ -40,7 +40,11 @@ type ServiceRequest = {
 
 type ApiRequest = { id: string; driverId: string; providerId: string | null; vehicleId: string | null; vehicleDescription: string | null; serviceType: string; problemDescription: string; locationLatitude: number; locationLongitude: number; locationAddress: string | null; status: RequestStatus; createdAt: string; updatedAt: string };
 type ApiBid = { id: string; requestId: string; providerId: string; providerName: string; priceLkr: number; etaMinutes: number; note: string | null; status: BidStatus; createdAt: string };
-type AdminData = { requests: ServiceRequest[]; loading: boolean; error: string; refresh: () => void };
+type AppUser = { id: string; email: string; fullName: string; role: 'driver' | 'provider' | 'admin'; status: 'active' | 'blocked'; createdAt: string };
+type AdminData = { requests: ServiceRequest[]; users: AppUser[]; loading: boolean; error: string; refresh: () => void };
+
+/** Thrown when an API answers 401, so the dashboard can send the admin back to sign-in. */
+class SessionExpiredError extends Error {}
 const AdminDataContext = createContext<AdminData | null>(null);
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/+$/, '');
 
@@ -54,7 +58,8 @@ function formatDate(value: string) {
   return new Date(value).toLocaleString();
 }
 
-function mapData(apiRequests: ApiRequest[], apiBids: ApiBid[]): ServiceRequest[] {
+function mapData(apiRequests: ApiRequest[], apiBids: ApiBid[], users: AppUser[]): ServiceRequest[] {
+  const names = new Map(users.map((user) => [user.id, user.fullName]));
   const bidsByRequest = new Map<string, Bid[]>();
   for (const bid of apiBids) {
     const bids = bidsByRequest.get(bid.requestId) ?? [];
@@ -63,7 +68,7 @@ function mapData(apiRequests: ApiRequest[], apiBids: ApiBid[]): ServiceRequest[]
   }
   return apiRequests.map((request) => ({
     id: request.id,
-    customer: request.driverId,
+    customer: names.get(request.driverId) ?? request.driverId,
     driverId: request.driverId,
     service: request.serviceType,
     vehicle: request.vehicleDescription || request.vehicleId || 'Not provided',
@@ -75,7 +80,7 @@ function mapData(apiRequests: ApiRequest[], apiBids: ApiBid[]): ServiceRequest[]
   }));
 }
 
-async function fetchAdminCollection<T>(path: string, key: 'requests' | 'bids', accessToken: string): Promise<T[]> {
+async function fetchAdminCollection<T>(path: string, key: 'requests' | 'bids' | 'users', accessToken: string): Promise<T[]> {
   let response: Response;
   try {
     response = await fetch(`${API_BASE}${path}`, { headers: { Accept: 'application/json', Authorization: `Bearer ${accessToken}` } });
@@ -83,8 +88,11 @@ async function fetchAdminCollection<T>(path: string, key: 'requests' | 'bids', a
     throw new Error(`Could not reach RideFix through Kong at ${API_BASE}. Start the local backend and open Admin Web at http://localhost:5173 (the configured Kong CORS origin).`);
   }
 
+  if (response.status === 401) throw new SessionExpiredError('Session ended');
   if (!response.ok) {
-    const detail = response.status === 404
+    const detail = response.status === 403
+      ? 'This account is not allowed to read admin data.'
+      : response.status === 404
       ? 'The admin read endpoint is unavailable. Check that services run in development mode.'
       : `The service returned HTTP ${response.status}. Check the backend service logs.`;
     throw new Error(`${path}: ${detail}`);
@@ -104,21 +112,24 @@ async function fetchAdminCollection<T>(path: string, key: 'requests' | 'bids', a
 
 function AdminDataProvider({ children }: { children: ReactNode }) {
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
+  const [users, setUsers] = useState<AppUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refreshToken, setRefreshToken] = useState(0);
-  const { accessToken } = useAdminAuth();
+  const { accessToken, sessionExpired } = useAdminAuth();
   useEffect(() => {
     let active = true;
     setLoading(true);
     const load = async () => {
       try {
-        const [apiRequests, apiBids] = await Promise.all([
+        const [apiRequests, apiBids, apiUsers] = await Promise.all([
           fetchAdminCollection<ApiRequest>('/requests/admin', 'requests', accessToken ?? ''),
           fetchAdminCollection<ApiBid>('/bids/admin', 'bids', accessToken ?? ''),
+          fetchAdminCollection<AppUser>('/auth/users', 'users', accessToken ?? ''),
         ]);
-        if (active) { setRequests(mapData(apiRequests, apiBids)); setError(''); }
+        if (active) { setUsers(apiUsers); setRequests(mapData(apiRequests, apiBids, apiUsers)); setError(''); }
       } catch (cause) {
+        if (cause instanceof SessionExpiredError) { if (active) sessionExpired(); return; }
         if (active) setError(cause instanceof Error ? cause.message : 'Could not load admin data.');
       } finally {
         if (active) setLoading(false);
@@ -127,8 +138,8 @@ function AdminDataProvider({ children }: { children: ReactNode }) {
     void load();
     const timer = window.setInterval(load, 5000);
     return () => { active = false; window.clearInterval(timer); };
-  }, [refreshToken, accessToken]);
-  const value = useMemo(() => ({ requests, loading, error, refresh: () => setRefreshToken((value) => value + 1) }), [requests, loading, error]);
+  }, [refreshToken, accessToken, sessionExpired]);
+  const value = useMemo(() => ({ requests, users, loading, error, refresh: () => setRefreshToken((value) => value + 1) }), [requests, users, loading, error]);
   return <AdminDataContext.Provider value={value}>{children}</AdminDataContext.Provider>;
 }
 
@@ -205,6 +216,11 @@ function AppShell() {
       to: '/requests',
       label: 'Jobs & Requests',
       icon: <ClipboardList size={19} />
+    },
+    {
+      to: '/users',
+      label: 'Drivers & Providers',
+      icon: <UsersRound size={19} />
     }
   ];
 
@@ -297,6 +313,7 @@ function AppShell() {
             <Route path="/" element={<DashboardPage />} />
             <Route path="/requests" element={<RequestsPage />} />
             <Route path="/bookings" element={<RequestsPage />} />
+            <Route path="/users" element={<UsersPage />} />
             <Route path="*" element={<DashboardPage />} />
           </Routes>
         </main>
@@ -375,7 +392,7 @@ function DashboardPage() {
               <thead>
                 <tr>
                   <th>Request</th>
-                  <th>Driver ID</th>
+                  <th>Driver</th>
                   <th>Service</th>
                   <th>Bids</th>
                   <th>Status</th>
@@ -715,7 +732,7 @@ function RequestsPage() {
                 <h3><UsersRound size={17} /> Driver Information</h3>
                 <div className="rf-info-row">
                   <span>Driver ID</span>
-                  <strong title={selectedRequest.driverId}>{selectedRequest.driverId}</strong>
+                  <strong title={selectedRequest.driverId}>{selectedRequest.customer}</strong>
                 </div>
                 <div className="rf-info-row">
                   <span>Vehicle</span>
@@ -868,6 +885,93 @@ function RequestsPage() {
           </aside>
         )}
       </div>
+    </>
+  );
+}
+
+async function setUserStatus(accessToken: string, id: string, status: 'active' | 'blocked') {
+  const response = await fetch(`${API_BASE}/auth/users/${encodeURIComponent(id)}/status`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify({ status }),
+  });
+  if (response.status === 401) throw new SessionExpiredError('Session ended');
+  if (!response.ok) {
+    let message = `Could not update the account (HTTP ${response.status}).`;
+    try { message = ((await response.json()) as { error?: { message?: string } }).error?.message ?? message; } catch { /* keep default */ }
+    throw new Error(message);
+  }
+}
+
+function UsersPage() {
+  const { users, loading, error, refresh } = useAdminData();
+  const { accessToken, sessionExpired } = useAdminAuth();
+  const [role, setRole] = useState<'all' | 'driver' | 'provider'>('all');
+  const [busyId, setBusyId] = useState('');
+  const [actionError, setActionError] = useState('');
+  const shown = users.filter((user) => user.role !== 'admin' && (role === 'all' || user.role === role));
+
+  async function toggle(user: AppUser) {
+    if (!accessToken) return;
+    const next = user.status === 'active' ? 'blocked' : 'active';
+    if (next === 'blocked' && !window.confirm(`Block ${user.fullName}? They will not be able to sign in.`)) return;
+    setBusyId(user.id);
+    setActionError('');
+    try {
+      await setUserStatus(accessToken, user.id, next);
+      refresh();
+    } catch (cause) {
+      if (cause instanceof SessionExpiredError) { sessionExpired(); return; }
+      setActionError(cause instanceof Error ? cause.message : 'Could not update the account.');
+    } finally {
+      setBusyId('');
+    }
+  }
+
+  return (
+    <>
+      <PageHeading
+        title="Drivers & Providers"
+        subtitle="Everyone who registered in the Driver and Provider apps. Blocked accounts cannot sign in."
+      />
+      <section className="rf-panel">
+        <div className="rf-panel-head">
+          <div>
+            <h2>{shown.length} accounts</h2>
+            <p>From the RideFix auth service</p>
+          </div>
+          <select value={role} onChange={(event) => setRole(event.target.value as typeof role)} aria-label="Filter by role">
+            <option value="all">All roles</option>
+            <option value="driver">Drivers</option>
+            <option value="provider">Providers</option>
+          </select>
+        </div>
+        {(error || actionError) && <div className="rf-admin-error" role="alert">{actionError || error}</div>}
+        <div className="rf-table-scroll">
+          <table className="rf-table">
+            <thead>
+              <tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th><th>Status</th><th /></tr>
+            </thead>
+            <tbody>
+              {!loading && !error && shown.length === 0 && <tr><td colSpan={6} className="rf-table-state">No accounts yet. Register in the Driver or Provider app.</td></tr>}
+              {shown.map((user) => (
+                <tr key={user.id}>
+                  <td><strong>{user.fullName}</strong></td>
+                  <td>{user.email}</td>
+                  <td>{user.role === 'driver' ? 'Driver' : 'Provider'}</td>
+                  <td>{formatDate(user.createdAt)}</td>
+                  <td>{user.status === 'active' ? 'Active' : 'Blocked'}</td>
+                  <td>
+                    <button className="rf-link-button" type="button" disabled={busyId === user.id} onClick={() => void toggle(user)}>
+                      {busyId === user.id ? 'Saving…' : user.status === 'active' ? 'Block' : 'Unblock'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </>
   );
 }

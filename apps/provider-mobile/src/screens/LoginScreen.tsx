@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { colors, fontSize, fontWeight, spacing } from '@ridefix/ui-tokens';
-import { supabase } from '../lib/supabase';
+import { auth } from '../lib/auth';
 
 type Props = {
   onRegister: () => void;
@@ -28,15 +28,12 @@ export function LoginScreen({ onRegister }: Props) {
 
     setLoading(true);
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
-
-    setLoading(false);
-
-    if (error) {
-      Alert.alert('Login failed', error.message);
+    try {
+      await auth.signIn(email, password);
+    } catch (error) {
+      Alert.alert('Login failed', error instanceof Error ? error.message : 'Sign-in failed.');
+    } finally {
+      setLoading(false);
     }
   }
 

@@ -1,4 +1,4 @@
-import { createServiceApp, HttpError } from '@ridefix/service-kit';
+import { createServiceApp, HttpError, requireRole, userId } from '@ridefix/service-kit';
 import { pool } from './db';
 
 export const SERVICE_NAME = 'matching-service';
@@ -28,8 +28,10 @@ function requireProviderId(value: unknown): string {
 
 export function buildApp() {
   return createServiceApp({ name: SERVICE_NAME }, (app) => {
-    // Provider IDs are unverified request data until JWT verification exists.
-    app.get('/matching/providers/:providerId/availability', async (req, res) => {
+    app.get(
+      '/matching/providers/:providerId/availability',
+      ...requireRole('driver', 'provider', 'admin'),
+      async (req, res) => {
       const providerId = requireProviderId(req.params.providerId);
       const result = await pool.query(
         `SELECT ${AVAILABILITY_COLUMNS} FROM provider_availability WHERE provider_id = $1`,
@@ -39,10 +41,15 @@ export function buildApp() {
       res.json({
         availability: result.rows[0] ?? { providerId, isAvailable: false, updatedAt: null },
       });
-    });
+      },
+    );
 
-    app.put('/matching/providers/:providerId/availability', async (req, res) => {
+    // A provider can only change their own availability.
+    app.put('/matching/providers/:providerId/availability', ...requireRole('provider'), async (req, res) => {
       const providerId = requireProviderId(req.params.providerId);
+      if (providerId !== userId(req)) {
+        throw new HttpError(403, 'not_your_account', 'You can only change your own availability');
+      }
       const isAvailable = (req.body as { isAvailable?: unknown } | undefined)?.isAvailable;
       if (typeof isAvailable !== 'boolean') {
         throw new HttpError(400, 'invalid_availability', 'isAvailable must be true or false');
@@ -58,7 +65,7 @@ export function buildApp() {
       res.json({ availability: result.rows[0] });
     });
 
-    app.get('/matching/route', async (req, res, next) => {
+    app.get('/matching/route', ...requireRole('driver', 'provider', 'admin'), async (req, res, next) => {
       const { fromLng, fromLat, toLng, toLat } = req.query;
       const points = [fromLng, fromLat, toLng, toLat].map((value) =>
         typeof value === 'string' && value.trim() !== '' ? Number(value) : Number.NaN,

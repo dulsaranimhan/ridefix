@@ -5,10 +5,9 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import type { Session } from '@supabase/supabase-js';
 
 import { colors } from '@ridefix/ui-tokens';
-import { supabase } from './src/lib/supabase';
+import { auth, type AuthUser } from './src/lib/auth';
 
 import { ActiveJobScreen } from './src/screens/ActiveJobScreen';
 import { JobsScreen } from './src/screens/JobsScreen';
@@ -49,36 +48,27 @@ function ProviderTabs() {
 }
 
 export default function App() {
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSession] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [showRegister, setShowRegister] = useState(false);
 
   useEffect(() => {
     let mounted = true;
 
-    async function loadSession() {
-      const { data, error } = await supabase.auth.getSession();
-
-      if (mounted) {
-        if (error) {
-          console.error('Session error:', error.message);
-        }
-        setSession(data.session);
-        setLoading(false);
-      }
-    }
-
-    loadSession();
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, newSession) => {
-      setSession(newSession);
+    const unsubscribe = auth.subscribe((user) => {
+      if (mounted) setSession(user);
     });
+
+    auth
+      .restore()
+      .catch((error: unknown) => console.error('Session error:', error))
+      .finally(() => {
+        if (mounted) setLoading(false);
+      });
 
     return () => {
       mounted = false;
-      subscription.unsubscribe();
+      unsubscribe();
     };
   }, []);
 
