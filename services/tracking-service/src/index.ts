@@ -4,6 +4,7 @@ import { buildApp, SERVICE_NAME } from './app';
 import { pool } from './db';
 import { saveLocation } from './locations';
 import { applyMigrations } from './migrate';
+import { canWatchRequest } from './request-access';
 import { attachSocketServer } from './socket';
 
 const port = readPort('TRACKING_SERVICE_PORT', 4004);
@@ -11,7 +12,7 @@ const port = readPort('TRACKING_SERVICE_PORT', 4004);
 void applyMigrations()
   .then(() => {
     const httpServer = createServer(buildApp());
-    attachSocketServer(httpServer, { onLocation: saveLocation });
+    attachSocketServer(httpServer, { onLocation: saveLocation, canWatch: canWatchRequest });
     httpServer.listen(port, () => {
       console.log(`[${SERVICE_NAME}] HTTP + Socket.IO listening on http://localhost:${port}`);
     });

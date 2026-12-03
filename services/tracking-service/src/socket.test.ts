@@ -123,6 +123,19 @@ describe('tracking socket server', () => {
     expect(saved).toEqual([expect.objectContaining({ providerId, requestId: undefined })]);
   });
 
+  it('refuses to let a user join a request they may not watch', async () => {
+    await start({ canWatch: async (user) => user.id === driverId });
+    const stranger = client({ token: token('55555555-5555-4555-8555-555555555555', 'driver') });
+    const driver = client({ token: token(driverId, 'driver') });
+    await Promise.all([connected(stranger), connected(driver)]);
+
+    expect(await stranger.emitWithAck('track:join', { requestId })).toEqual({
+      ok: false,
+      error: 'forbidden_request',
+    });
+    expect(await driver.emitWithAck('track:join', { requestId })).toEqual({ ok: true });
+  });
+
   it('only lets providers send locations', async () => {
     await start();
     const driver = client({ token: token(driverId, 'driver') });
