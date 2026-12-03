@@ -262,7 +262,7 @@ export function DriverDataProvider({ children }: { children: ReactNode }) {
       const startedAtVersion = requestVersion.current;
       try {
         const result = await requestApi<{ requests: RideRequest[] }>(
-          `/requests?driverId=${encodeURIComponent(userId)}`,
+          '/requests',
         );
         if (!active || startedAtVersion !== requestVersion.current) return;
         setRequests(result.requests);
@@ -335,11 +335,10 @@ export function DriverDataProvider({ children }: { children: ReactNode }) {
   const createRequest = useCallback<DriverData['createRequest']>(
     async ({ serviceType, vehicleDescription, problemDescription, place: requestPlace }) => {
       if (!userId) throw new Error('Sign in from Profile before sending a request.');
-      // driverId is plain request data for now. The API does not verify it against a token yet.
+      // The driver is taken from the login token, so no driverId is sent.
       const result = await requestApi<{ request: RideRequest }>('/requests', {
         method: 'POST',
         body: JSON.stringify({
-          driverId: userId,
           serviceType,
           vehicleDescription,
           problemDescription,
@@ -370,7 +369,7 @@ export function DriverDataProvider({ children }: { children: ReactNode }) {
       if (!userId) throw new Error('Sign in from Profile before accepting an offer.');
       const result = await requestApi<{ bid: Bid }>(`/bids/${encodeURIComponent(bid.id)}/accept`, {
         method: 'POST',
-        body: JSON.stringify({ driverId: userId }),
+        body: JSON.stringify({}),
       });
       requestVersion.current += 1;
       const now = new Date().toISOString();
@@ -399,7 +398,7 @@ export function DriverDataProvider({ children }: { children: ReactNode }) {
       if (!userId) throw new Error('Sign in from Profile before declining an offer.');
       const result = await requestApi<{ bid: Bid }>(`/bids/${encodeURIComponent(bid.id)}/reject`, {
         method: 'POST',
-        body: JSON.stringify({ driverId: userId }),
+        body: JSON.stringify({}),
       });
       requestVersion.current += 1;
       setBids((current) => current.map((item) => (item.id === bid.id ? result.bid : item)));
