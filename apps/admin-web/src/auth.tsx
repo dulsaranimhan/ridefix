@@ -121,7 +121,10 @@ function LoginPage({ onSignedIn }: { onSignedIn: (session: AdminSession) => void
   return (
     <div className="rf-login">
       <form className="rf-login-card" onSubmit={(event) => void submit(event)}>
-        <h1>RideFix Admin</h1>
+        <img className="rf-login-mark" src="/ridefix-mark.svg" alt="" width={64} height={64} />
+        <h1>
+          RIDE<span>FIX</span> Admin
+        </h1>
         <p>Sign in with an admin account.</p>
         <label>
           Email

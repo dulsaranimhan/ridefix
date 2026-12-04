@@ -207,10 +207,10 @@ function AppShell() {
 
       <aside className={`rf-sidebar ${menuOpen ? 'is-open' : ''}`}>
         <div className="rf-brand">
-          <CarFront size={34} strokeWidth={2.4} />
+          <img className="rf-brand-mark" src="/ridefix-mark.svg" alt="" width={40} height={40} />
           <div>
             <div className="rf-brand-name">
-              Ride<span>Fix</span>
+              RIDE<span>FIX</span>
             </div>
             <small>Admin Dashboard</small>
           </div>
@@ -502,7 +502,7 @@ function DashboardPage() {
               <h2>Accepted Bids</h2>
               <p>Driver-selected provider offers</p>
             </div>
-            <CheckCircle2 size={22} color="#f97316" />
+            <CheckCircle2 size={22} color="#FBBA00" />
           </div>
           <div className="rf-evidence-count">
             {selected} <span>accepted offers</span>
