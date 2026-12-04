@@ -7,6 +7,7 @@ import {
 } from '@ridefix/service-kit';
 import type { Request, Response } from 'express';
 import { pool } from './db';
+import { registerExtras } from './extras';
 import { matchNearbyProviders } from './matching-client';
 import { REQUEST_STATUSES, canTransitionRequestStatus } from './status-transitions';
 
@@ -79,6 +80,7 @@ export function buildApp() {
     app.use('/requests', currentUser);
 
     // Photos and reviews.
+    registerExtras(app);
 
     // Every request, newest first, for Admin Web. Only an admin token may read it.
     app.get('/requests/admin', async (req: Request, res: Response) => {
