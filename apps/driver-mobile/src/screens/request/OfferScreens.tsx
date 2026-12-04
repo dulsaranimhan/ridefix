@@ -4,7 +4,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { fontSize, fontWeight, radius, spacing } from '@ridefix/ui-tokens';
 import { OutlineButton, PrimaryButton } from '../../components/PrimaryButton';
 import { ErrorText, FlowScreen, Muted } from '../../components/Screen';
-import { FilterChip, Pill, ProviderAvatar } from '../../components/parts';
+import { FilterChip, Pill, ProviderAvatar, Rating } from '../../components/parts';
+import { useProviderRating } from '../../lib/extras-api';
 import { formatLkr } from '../../lib/driver-data';
 import type { Bid } from '../../lib/request-api';
 import { ui } from '../../theme';
@@ -34,6 +35,19 @@ function secondsLeft(bids: Bid[]) {
   if (bids.length === 0) return 0;
   const earliest = Math.min(...bids.map((bid) => new Date(bid.expiresAt).getTime()));
   return Math.max(0, Math.round((earliest - Date.now()) / 1000));
+}
+
+/** The provider's average rating from drivers' reviews, or "New provider" before the first one. */
+function ProviderStars({ providerId }: { providerId: string }) {
+  const rating = useProviderRating(providerId);
+  if (!rating) return null;
+  if (rating.average === null) return <Muted>New provider</Muted>;
+  return (
+    <Rating
+      rating={rating.average}
+      reviews={`(${rating.count} review${rating.count === 1 ? '' : 's'})`}
+    />
+  );
 }
 
 export function OffersReceived({
@@ -97,6 +111,7 @@ export function OffersReceived({
             <ProviderAvatar size={50} />
             <View style={styles.flex}>
               <Text style={styles.provider}>{bid.providerName}</Text>
+              <ProviderStars providerId={bid.providerId} />
             </View>
             <View style={styles.priceBlock}>
               <Text style={styles.price}>{formatLkr(bid.priceLkr)}</Text>
@@ -227,6 +242,7 @@ export function OfferDetail({
         <ProviderAvatar size={60} />
         <View style={styles.flex}>
           <Text style={styles.detailName}>{bid.providerName}</Text>
+          <ProviderStars providerId={bid.providerId} />
         </View>
       </View>
       <Text style={styles.detailPrice}>{formatLkr(bid.priceLkr)}</Text>
@@ -275,6 +291,7 @@ export function ConfirmProvider({
         <ProviderAvatar />
         <View style={styles.flex}>
           <Text style={styles.provider}>{bid.providerName}</Text>
+          <ProviderStars providerId={bid.providerId} />
         </View>
       </View>
       <View style={styles.card}>

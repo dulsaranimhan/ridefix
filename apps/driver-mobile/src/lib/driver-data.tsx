@@ -86,7 +86,8 @@ interface DriverData {
   markNotificationsRead(): void;
 }
 
-const DEMO_PLACE: Place = {
+/** The sample place a new request starts from, until the driver's own location is found. */
+export const DEMO_PLACE: Place = {
   address: 'Galle, Sri Lanka',
   latitude: 6.0535,
   longitude: 80.221,

@@ -1,21 +1,29 @@
 import { Feather } from '@expo/vector-icons';
-import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { fontSize, fontWeight, radius, spacing } from '@ridefix/ui-tokens';
 import { OutlineButton, PrimaryButton } from '../../components/PrimaryButton';
 import { LiveMap } from '../../components/live-map/LiveMap';
 import { distanceKm, useProviderLocation } from '../../lib/provider-location';
 import { ErrorText, FlowScreen, Muted } from '../../components/Screen';
 import { ProviderAvatar, Rating } from '../../components/parts';
+import { RequestPhotos } from '../../components/RequestPhotos';
+import { StarPicker } from '../../components/StarPicker';
+import {
+  getReview,
+  submitReview,
+  useProviderRating,
+  useRequestPhotos,
+  type Review,
+} from '../../lib/extras-api';
 import { formatDateTime, formatTime } from '../../lib/driver-data';
 import { ui } from '../../theme';
 
-/** Name, price and ETA come from the accepted bid. Ratings need a provider profile owner. */
+/** Name, price and ETA come from the accepted bid; the rating from drivers' reviews. */
 export interface ProviderCardInfo {
+  providerId?: string | null;
   name: string;
   detail?: string;
-  rating?: number;
-  reviews?: number;
   etaMinutes?: number;
   priceLabel?: string;
 }
@@ -27,14 +35,20 @@ function ProviderCard({
   provider: ProviderCardInfo;
   children?: React.ReactNode;
 }) {
+  const rating = useProviderRating(provider.providerId);
   return (
     <View style={styles.card}>
       <View style={styles.providerRow}>
         <ProviderAvatar />
         <View style={styles.flex}>
           <Text style={styles.providerName}>{provider.name}</Text>
-          {provider.rating !== undefined && (
-            <Rating rating={provider.rating} reviews={`(${provider.reviews ?? 0} reviews)`} />
+          {rating?.average != null ? (
+            <Rating
+              rating={rating.average}
+              reviews={`(${rating.count} review${rating.count === 1 ? '' : 's'})`}
+            />
+          ) : (
+            rating && <Muted>New provider · no reviews yet</Muted>
           )}
           {!!provider.detail && <Muted>{provider.detail}</Muted>}
         </View>
@@ -249,16 +263,19 @@ export function LiveTracking({
 }
 
 export function ServiceInProgress({
+  requestId,
   provider,
   updatedAt,
   onBack,
   footer,
 }: {
+  requestId: string;
   provider: ProviderCardInfo;
   updatedAt?: string;
   onBack: () => void;
   footer?: React.ReactNode;
 }) {
+  const photos = useRequestPhotos(requestId);
   return (
     <FlowScreen
       title="Service In Progress"
@@ -266,12 +283,16 @@ export function ServiceInProgress({
       onBack={onBack}
       footer={footer}
     >
-      <View style={styles.photo}>
-        <Feather name="tool" size={54} color={ui.darkSoft} />
-        <View style={styles.photoTag}>
-          <Text style={styles.photoTagText}>Photo placeholder</Text>
+      {photos.length > 0 ? (
+        <View style={styles.card}>
+          <Text style={styles.providerName}>Your photos</Text>
+          <RequestPhotos requestId={requestId} photos={photos} />
         </View>
-      </View>
+      ) : (
+        <View style={styles.photo}>
+          <Feather name="tool" size={54} color={ui.darkSoft} />
+        </View>
+      )}
       <ProviderCard provider={provider} />
       <View style={styles.card}>
         <TimelineRow label="Provider on the way" state="done" />
@@ -317,15 +338,46 @@ function TimelineRow({
 }
 
 export function ServiceCompleted({
+  requestId,
+  providerName,
   priceLabel,
   completedAt,
   onDone,
 }: {
+  requestId: string;
+  providerName?: string;
   priceLabel?: string;
   completedAt: string;
   onDone: () => void;
 }) {
   const [notice, setNotice] = useState('');
+  const [reviewing, setReviewing] = useState(false);
+  const [review, setReview] = useState<Review | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getReview(requestId)
+      .then((result) => active && setReview(result))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [requestId]);
+
+  if (reviewing) {
+    return (
+      <RateProvider
+        requestId={requestId}
+        providerName={providerName}
+        onBack={() => setReviewing(false)}
+        onDone={(saved) => {
+          setReview(saved);
+          setReviewing(false);
+        }}
+      />
+    );
+  }
+
   return (
     <FlowScreen
       onBack={onDone}
@@ -338,10 +390,7 @@ export function ServiceCompleted({
               setNotice('Receipts are not connected yet. Please pay the provider in cash.')
             }
           />
-          <PrimaryButton
-            title="Rate & Review"
-            onPress={() => setNotice('Ratings and reviews are not connected yet.')}
-          />
+          {!review && <PrimaryButton title="Rate & Review" onPress={() => setReviewing(true)} />}
         </>
       }
     >
@@ -352,6 +401,13 @@ export function ServiceCompleted({
         </Text>
         <Muted>Your vehicle is ready to go!</Muted>
       </View>
+      {review && (
+        <View style={[styles.card, styles.reviewDone]}>
+          <Text style={styles.providerName}>Your review</Text>
+          <StarPicker value={review.rating} size={24} />
+          {!!review.comment && <Muted>“{review.comment}”</Muted>}
+        </View>
+      )}
       <View style={styles.card}>
         <DetailRow label="Final Amount" value={priceLabel ?? 'Agree with your provider'} />
         <DetailRow label="Payment Method" value="Cash" />
@@ -369,6 +425,75 @@ export function ServiceCompleted({
     </FlowScreen>
   );
 }
+
+function RateProvider({
+  requestId,
+  providerName,
+  onBack,
+  onDone,
+}: {
+  requestId: string;
+  providerName?: string;
+  onBack: () => void;
+  onDone: (review: Review) => void;
+}) {
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  async function save() {
+    if (rating === 0) {
+      setError('Tap a star to rate the service.');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      onDone(await submitReview(requestId, rating, comment));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not save your review.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <FlowScreen
+      title="Rate & Review"
+      subtitle={`How was the service${providerName ? ` from ${providerName}` : ''}?`}
+      onBack={onBack}
+      footer={
+        <PrimaryButton
+          title={saving ? 'Saving…' : 'Submit Review'}
+          disabled={saving}
+          onPress={() => void save()}
+        />
+      }
+    >
+      <View style={[styles.card, styles.reviewDone]}>
+        <StarPicker value={rating} onChange={setRating} />
+        <Muted>{RATING_WORDS[rating]}</Muted>
+      </View>
+      <View style={styles.card}>
+        <Text style={styles.providerName}>Comment (optional)</Text>
+        <TextInput
+          accessibilityLabel="Review comment"
+          multiline
+          maxLength={500}
+          placeholder="What went well? What could be better?"
+          placeholderTextColor={ui.muted}
+          style={styles.commentInput}
+          value={comment}
+          onChangeText={setComment}
+        />
+      </View>
+      {!!error && <ErrorText>{error}</ErrorText>}
+    </FlowScreen>
+  );
+}
+
+const RATING_WORDS = ['Tap a star', 'Poor', 'Fair', 'Good', 'Very good', 'Excellent'];
 
 export function DetailRow({
   label,
@@ -507,16 +632,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  photoTag: {
-    position: 'absolute',
-    left: spacing.md,
-    bottom: spacing.md,
-    backgroundColor: '#FFFFFF',
-    borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+  reviewDone: { alignItems: 'center' },
+  commentInput: {
+    minHeight: 96,
+    borderWidth: 1,
+    borderColor: ui.line,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    color: ui.ink,
+    fontSize: fontSize.body,
+    textAlignVertical: 'top',
   },
-  photoTagText: { color: ui.muted, fontSize: 11 },
   timeline: {
     flexDirection: 'row',
     alignItems: 'center',

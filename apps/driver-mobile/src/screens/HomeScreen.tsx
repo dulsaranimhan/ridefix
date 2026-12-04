@@ -4,10 +4,11 @@ import { useEffect, useLayoutEffect, useState } from 'react';
 import { BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { fontSize, fontWeight, radius, spacing } from '@ridefix/ui-tokens';
 import { PrimaryButton } from '../components/PrimaryButton';
-import { PrototypeMap } from '../components/PrototypeMap';
+import { HereMap } from '../components/HereMap';
 import { ErrorText, Muted, Screen } from '../components/Screen';
 import { BellButton, IconTile, Logo, StatusPill, VehicleIcon } from '../components/parts';
 import { formatLkr, useDriverData, vehicleLabel } from '../lib/driver-data';
+import { uploadPhoto } from '../lib/extras-api';
 import type { Bid, RideRequest } from '../lib/request-api';
 import { ui } from '../theme';
 import { RequestHistory, RequestRow } from './RequestHistory';
@@ -58,11 +59,13 @@ const HOME_SERVICES: ServiceName[] = ['Roadside Assistance', 'Book a Garage', 'T
 function providerInfo(request: RideRequest, bid: Bid | undefined): ProviderCardInfo {
   if (!bid) {
     return {
+      providerId: request.providerId,
       name: 'Your provider',
       detail: request.providerId ? `Provider ${request.providerId.slice(0, 8)}` : undefined,
     };
   }
   return {
+    providerId: bid.providerId,
     name: bid.providerName,
     etaMinutes: bid.etaMinutes,
     priceLabel: formatLkr(bid.priceLkr),
@@ -81,6 +84,7 @@ export function HomeScreen() {
     vehicle: null,
     problem: PROBLEMS[0],
     notes: '',
+    photos: [],
     place,
   });
   const [sending, setSending] = useState(false);
@@ -131,6 +135,7 @@ export function HomeScreen() {
       vehicle: defaultVehicle,
       problem: PROBLEMS[0],
       notes: '',
+    photos: [],
       place,
     });
     setReturnToReview(false);
@@ -170,6 +175,18 @@ export function HomeScreen() {
         problemDescription: describeProblem(draft),
         place: draft.place,
       });
+      // The request is already sent; a failed photo does not undo it.
+      let failed = 0;
+      for (const photo of draft.photos) {
+        try {
+          await uploadPhoto(request.id, photo.uri, photo.mimeType);
+        } catch {
+          failed += 1;
+        }
+      }
+      if (failed > 0) {
+        console.warn(`[driver-mobile] ${failed} photo(s) could not be uploaded`);
+      }
       openStatus(request);
     } catch (error) {
       setSendError(error instanceof Error ? error.message : 'Could not send your request.');
@@ -265,6 +282,8 @@ export function HomeScreen() {
       if (status === 'Completed') {
         return (
           <ServiceCompleted
+            requestId={statusRequest.id}
+            providerName={provider.name}
             priceLabel={provider.priceLabel}
             completedAt={statusRequest.updatedAt}
             onDone={goHome}
@@ -274,6 +293,7 @@ export function HomeScreen() {
       if (status === 'In progress') {
         return (
           <ServiceInProgress
+            requestId={statusRequest.id}
             provider={provider}
             updatedAt={statusRequest.updatedAt}
             onBack={goHome}
@@ -423,7 +443,7 @@ export function HomeScreen() {
         })}
       </View>
 
-      <PrototypeMap height={150} label="You are here" />
+      <HereMap place={place} height={150} />
 
       <View style={styles.sectionRow}>
         <Text style={styles.section}>Recent Activity</Text>

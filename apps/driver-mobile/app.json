@@ -13,9 +13,19 @@
         {
           "locationWhenInUsePermission": "RideFix uses your location so a provider can find you."
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "RideFix uses your photos so you can show the provider the problem.",
+          "cameraPermission": "RideFix uses the camera so you can show the provider the problem."
+        }
       ]
     ],
-    "ios": { "bundleIdentifier": "lk.ridefix.driver", "supportsTablet": false },
+    "ios": {
+      "bundleIdentifier": "lk.ridefix.driver",
+      "supportsTablet": false
+    },
     "android": {
       "package": "lk.ridefix.driver",
       "adaptiveIcon": {
