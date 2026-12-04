@@ -78,6 +78,22 @@ export function buildApp() {
     // Every /requests route needs a signed-in user (or AUTH_TRANSITION=true, see service-kit).
     app.use('/requests', currentUser);
 
+    // Photos and reviews.
+
+    // Every request, newest first, for Admin Web. Only an admin token may read it.
+    app.get('/requests/admin', async (req: Request, res: Response) => {
+      if (req.user?.role !== 'admin') {
+        throw new HttpError(403, 'forbidden_role', 'Only admin accounts can do this');
+      }
+      const result = await pool.query(
+        `SELECT ${REQUEST_COLUMNS}
+         FROM requests
+         ORDER BY created_at DESC
+         LIMIT 500`,
+      );
+      res.status(200).json({ requests: result.rows });
+    });
+
     app.post('/requests', async (req: Request, res: Response) => {
       const body = req.body as CreateRequestBody;
 

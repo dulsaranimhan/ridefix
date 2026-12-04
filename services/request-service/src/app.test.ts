@@ -237,6 +237,31 @@ describe(`${SERVICE_NAME} with login tokens`, () => {
     expect(res.status).toBe(200);
   });
 
+  it('GET /requests/admin lists recent requests for an admin', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [{ id: REQUEST_ID, status: 'Open for bids' }] });
+
+    const res = await request(buildApp())
+      .get('/requests/admin')
+      .set('Authorization', bearer('950e8400-e29b-41d4-a716-446655440000', 'admin'));
+
+    expect(res.status).toBe(200);
+    expect(res.body.requests).toHaveLength(1);
+    expect(mockQuery.mock.calls[0][0]).toContain('LIMIT 500');
+  });
+
+  it('GET /requests/admin refuses a driver or provider', async () => {
+    for (const [id, role] of [
+      [DRIVER_ID, 'driver'],
+      [PROVIDER_ID, 'provider'],
+    ] as const) {
+      const res = await request(buildApp())
+        .get('/requests/admin')
+        .set('Authorization', bearer(id, role));
+      expect(res.status).toBe(403);
+    }
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
   it('creates a request for the driver in the token', async () => {
     mockQuery.mockResolvedValueOnce({ rows: [{ id: REQUEST_ID, status: 'Open for bids' }] });
     const { driverId: _driverId, ...body } = validRequest;
