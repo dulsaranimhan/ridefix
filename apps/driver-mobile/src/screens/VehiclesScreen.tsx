@@ -1,7 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { fontSize, fontWeight, radius, spacing } from '@ridefix/ui-tokens';
+import { fontFamily, fontSize, radius, spacing } from '@ridefix/ui-tokens';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { Muted, PageTitle, RoundButton, Screen } from '../components/Screen';
 import { SelectMark, VehicleForm, VehicleIcon } from '../components/parts';
@@ -98,9 +98,9 @@ const styles = StyleSheet.create({
     padding: spacing.md,
   },
   vehicleMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  vehicleDefault: { borderColor: ui.orange, borderWidth: 1.5, backgroundColor: '#FFF9F5' },
+  vehicleDefault: { borderColor: ui.orange, borderWidth: 1.5, backgroundColor: ui.tint },
   vehicleText: { flex: 1, gap: 3 },
-  vehicleName: { color: ui.ink, fontSize: fontSize.subtitle, fontWeight: fontWeight.semibold },
+  vehicleName: { color: ui.ink, fontSize: fontSize.subtitle, fontFamily: fontFamily.medium },
   defaultTag: {
     alignSelf: 'flex-start',
     backgroundColor: ui.orange,
@@ -109,7 +109,11 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     marginTop: 2,
   },
-  defaultTagText: { color: '#FFFFFF', fontSize: fontSize.caption },
+  defaultTagText: {
+    color: ui.onAccent,
+    fontFamily: fontFamily.regular,
+    fontSize: fontSize.caption,
+  },
   remove: {
     width: 34,
     height: 34,
@@ -120,7 +124,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: ui.card,
   },
-  tipsTitle: { color: ui.ink, fontSize: fontSize.subtitle, fontWeight: fontWeight.semibold },
+  tipsTitle: { color: ui.ink, fontSize: fontSize.subtitle, fontFamily: fontFamily.medium },
   tips: {
     flexDirection: 'row',
     gap: spacing.md,
@@ -128,5 +132,5 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     padding: spacing.lg,
   },
-  tipTitle: { color: ui.ink, fontSize: fontSize.body, fontWeight: fontWeight.semibold },
+  tipTitle: { color: ui.ink, fontSize: fontSize.body, fontFamily: fontFamily.medium },
 });

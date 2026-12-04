@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text } from 'react-native';
-import { colors, fontSize, fontWeight, spacing } from '@ridefix/ui-tokens';
+import { colors, fontFamily, fontSize, spacing } from '@ridefix/ui-tokens';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { RequestPhotos } from '../components/RequestPhotos';
 import { Card, Muted, Screen } from '../components/Screen';
@@ -96,7 +96,7 @@ export function ActiveJobScreen() {
 
   return (
     <Screen title="Active job">
-      {loading && <ActivityIndicator color={colors.accent} />}
+      {loading && <ActivityIndicator color={colors.primary} />}
       {!loading && !job && (
         <Card>
           <Muted>Jobs appear here after a driver accepts your bid.</Muted>
@@ -122,7 +122,7 @@ export function ActiveJobScreen() {
                 <Card dark>
                   <Text style={styles.darkTitle}>Payment by cash</Text>
                   <Text style={styles.darkBody}>
-                    Collect payment directly from the driver. In-app payment is not connected.
+                    Collect the agreed price from the driver in cash.
                   </Text>
                 </Card>
                 {review ? (
@@ -164,10 +164,24 @@ export function ActiveJobScreen() {
 }
 
 const styles = StyleSheet.create({
-  title: { color: colors.onPanel, fontSize: fontSize.subtitle, fontWeight: fontWeight.bold },
-  darkTitle: { color: colors.onPanel, fontSize: fontSize.body, fontWeight: fontWeight.semibold },
-  darkBody: { color: colors.onPanel, opacity: 0.85, fontSize: fontSize.body },
-  status: { color: colors.accent, fontSize: fontSize.subtitle, fontWeight: fontWeight.bold },
-  reviewStars: { color: colors.accent, fontSize: fontSize.subtitle },
-  message: { color: colors.danger, fontSize: fontSize.body, marginTop: spacing.sm },
+  title: { color: colors.onPanel, fontSize: fontSize.subtitle, fontFamily: fontFamily.bold },
+  darkTitle: { color: colors.onPanel, fontSize: fontSize.body, fontFamily: fontFamily.medium },
+  darkBody: {
+    color: colors.onPanel,
+    opacity: 0.85,
+    fontFamily: fontFamily.regular,
+    fontSize: fontSize.body,
+  },
+  status: { color: colors.primary, fontSize: fontSize.subtitle, fontFamily: fontFamily.bold },
+  reviewStars: {
+    color: colors.primary,
+    fontFamily: fontFamily.regular,
+    fontSize: fontSize.subtitle,
+  },
+  message: {
+    color: colors.danger,
+    fontFamily: fontFamily.regular,
+    fontSize: fontSize.body,
+    marginTop: spacing.sm,
+  },
 });

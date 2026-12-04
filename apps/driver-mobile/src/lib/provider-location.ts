@@ -42,7 +42,9 @@ export function useProviderLocation(requestId: string, providerId: string | null
       )
         .then(({ location: last }) => {
           if (active) {
-            setLocation((now) => now ?? { lat: last.lat, lng: last.lng, at: new Date(last.updatedAt) });
+            setLocation(
+              (now) => now ?? { lat: last.lat, lng: last.lng, at: new Date(last.updatedAt) },
+            );
           }
         })
         .catch(() => undefined); // 404 = the provider has not shared a location yet
@@ -81,6 +83,7 @@ export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; ln
   const rad = (d: number) => (d * Math.PI) / 180;
   const dLat = rad(b.lat - a.lat);
   const dLng = rad(b.lng - a.lng);
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  const h =
+    Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
   return 2 * 6371 * Math.asin(Math.sqrt(h));
 }

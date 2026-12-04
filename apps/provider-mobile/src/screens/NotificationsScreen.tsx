@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { colors, fontSize, fontWeight, spacing } from '@ridefix/ui-tokens';
+import { colors, fontFamily, fontSize, spacing } from '@ridefix/ui-tokens';
 import { Card, Muted, Screen } from '../components/Screen';
 import { getReview, stars } from '../lib/extras-api';
 import { getProvider } from '../lib/provider-identity';
@@ -142,7 +142,7 @@ export function NotificationsScreen() {
 
   return (
     <Screen title="Notifications">
-      {loading && <ActivityIndicator color={colors.accent} />}
+      {loading && <ActivityIndicator color={colors.primary} />}
       {!loading && notices.length === 0 && !message && (
         <Card>
           <Muted>
@@ -172,10 +172,10 @@ export function NotificationsScreen() {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  good: { backgroundColor: '#2E9E5B' },
+  good: { backgroundColor: colors.success },
   bad: { backgroundColor: colors.danger },
   info: { backgroundColor: colors.accent },
-  title: { flex: 1, color: colors.text, fontSize: fontSize.body, fontWeight: fontWeight.semibold },
-  body: { color: colors.text, fontSize: fontSize.body },
-  error: { color: colors.danger, fontSize: fontSize.body },
+  title: { flex: 1, color: colors.text, fontSize: fontSize.body, fontFamily: fontFamily.medium },
+  body: { color: colors.text, fontFamily: fontFamily.regular, fontSize: fontSize.body },
+  error: { color: colors.danger, fontFamily: fontFamily.regular, fontSize: fontSize.body },
 });

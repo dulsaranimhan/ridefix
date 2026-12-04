@@ -1,8 +1,8 @@
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text } from 'react-native';
-import { fontSize, fontWeight, radius, spacing } from '@ridefix/ui-tokens';
-import { orangeGradient, ui } from '../theme';
+import { fontFamily, fontSize, radius, spacing } from '@ridefix/ui-tokens';
+import { font, orangeGradient, ui } from '../theme';
 
 interface Props {
   title: string;
@@ -28,9 +28,9 @@ export function PrimaryButton({ title, onPress, disabled, icon, trailingArrow }:
         end={{ x: 1, y: 0 }}
         style={styles.gradient}
       >
-        {icon && <Feather name={icon} size={18} color="#FFFFFF" />}
+        {icon && <Feather name={icon} size={18} color={ui.onAccent} />}
         <Text style={styles.label}>{title}</Text>
-        {trailingArrow && <Feather name="arrow-right" size={18} color="#FFFFFF" />}
+        {trailingArrow && <Feather name="arrow-right" size={18} color={ui.onAccent} />}
       </LinearGradient>
     </Pressable>
   );
@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.sm,
   },
-  label: { color: '#FFFFFF', fontSize: fontSize.subtitle, fontWeight: fontWeight.semibold },
+  label: { color: ui.onAccent, fontSize: fontSize.subtitle, fontFamily: font.bold },
   outline: {
     borderWidth: 1.5,
     borderRadius: radius.pill,
@@ -85,5 +85,5 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     backgroundColor: ui.card,
   },
-  outlineLabel: { fontSize: fontSize.subtitle, fontWeight: fontWeight.semibold },
+  outlineLabel: { fontSize: fontSize.subtitle, fontFamily: fontFamily.medium },
 });

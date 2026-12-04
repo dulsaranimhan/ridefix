@@ -2,7 +2,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Card, Muted, Screen } from '../components/Screen';
 import { useAuth } from '../lib/auth';
 import { stars, useProviderRating } from '../lib/extras-api';
-import { colors, fontSize, fontWeight, radius, spacing } from '@ridefix/ui-tokens';
+import { colors, fontFamily, fontSize, radius, spacing } from '@ridefix/ui-tokens';
 
 export function ProfileScreen() {
   const { user, logout } = useAuth();
@@ -18,7 +18,10 @@ export function ProfileScreen() {
           try {
             await logout();
           } catch (error) {
-            Alert.alert('Logout failed', error instanceof Error ? error.message : 'Please try again.');
+            Alert.alert(
+              'Logout failed',
+              error instanceof Error ? error.message : 'Please try again.',
+            );
           }
         },
       },
@@ -89,12 +92,12 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: colors.panel,
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { color: colors.onPanel, fontSize: fontSize.title, fontWeight: fontWeight.bold },
-  heading: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: fontWeight.bold },
+  avatarText: { color: colors.onPrimary, fontSize: fontSize.title, fontFamily: fontFamily.bold },
+  heading: { color: colors.text, fontSize: fontSize.subtitle, fontFamily: fontFamily.bold },
   stats: { flexDirection: 'row', gap: spacing.lg },
   stat: {
     flex: 1,
@@ -104,13 +107,14 @@ const styles = StyleSheet.create({
     gap: 2,
     alignItems: 'center',
   },
-  statValue: { color: colors.text, fontSize: fontSize.display, fontWeight: fontWeight.bold },
-  statStars: { color: colors.accent, fontSize: fontSize.body },
+  statValue: { color: colors.text, fontSize: fontSize.display, fontFamily: fontFamily.bold },
+  statStars: { color: colors.primary, fontFamily: fontFamily.regular, fontSize: fontSize.body },
   logoutButton: {
-    backgroundColor: '#D9534F',
+    borderWidth: 1.5,
+    borderColor: colors.danger,
     padding: spacing.md,
-    borderRadius: 12,
+    borderRadius: radius.pill,
     alignItems: 'center',
   },
-  logoutText: { color: '#FFFFFF', fontSize: fontSize.body, fontWeight: fontWeight.bold },
+  logoutText: { color: colors.danger, fontSize: fontSize.body, fontFamily: fontFamily.bold },
 });

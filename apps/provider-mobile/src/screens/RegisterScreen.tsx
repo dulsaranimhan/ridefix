@@ -2,13 +2,14 @@ import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Image,
   StyleSheet,
   Text,
   TextInput,
   Pressable,
   View,
 } from 'react-native';
-import { colors, fontSize, fontWeight, spacing } from '@ridefix/ui-tokens';
+import { colors, fontFamily, fontSize, radius, spacing } from '@ridefix/ui-tokens';
 import { useAuth } from '../lib/auth';
 
 type Props = {
@@ -48,7 +49,14 @@ export function RegisterScreen({ onLogin }: Props) {
   return (
     <View style={styles.container}>
       <View style={styles.content}>
-        <Text style={styles.brand}>RideFix</Text>
+        <Image
+          source={require('../../assets/logo-mark.png')}
+          style={styles.logo}
+          accessibilityIgnoresInvertColors
+        />
+        <Text style={styles.brand}>
+          RIDE<Text style={styles.brandFix}>FIX</Text>
+        </Text>
         <Text style={styles.title}>Create account</Text>
         <Text style={styles.subtitle}>Register as a service provider</Text>
 
@@ -86,7 +94,7 @@ export function RegisterScreen({ onLogin }: Props) {
 
         <Pressable style={styles.button} onPress={handleRegister} disabled={loading}>
           {loading ? (
-            <ActivityIndicator color="#FFFFFF" />
+            <ActivityIndicator color={colors.onPrimary} />
           ) : (
             <Text style={styles.buttonText}>Create Account</Text>
           )}
@@ -111,26 +119,30 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
   },
   content: { gap: spacing.md },
+  logo: { width: 76, height: 76, marginBottom: spacing.xs },
+  brandFix: { color: colors.primary },
   brand: {
-    color: colors.accent,
-    fontSize: 28,
-    fontWeight: fontWeight.bold,
+    color: colors.text,
+    fontSize: 30,
+    letterSpacing: -0.5,
+    fontFamily: fontFamily.bold,
     marginBottom: spacing.sm,
   },
   title: {
     color: colors.text,
     fontSize: fontSize.display,
-    fontWeight: fontWeight.bold,
+    fontFamily: fontFamily.bold,
   },
   subtitle: {
     color: colors.textMuted,
+    fontFamily: fontFamily.regular,
     fontSize: fontSize.body,
     marginBottom: spacing.lg,
   },
   label: {
     color: colors.text,
     fontSize: fontSize.body,
-    fontWeight: fontWeight.semibold,
+    fontFamily: fontFamily.medium,
   },
   input: {
     backgroundColor: colors.surface,
@@ -139,19 +151,20 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: 12,
     padding: 15,
+    fontFamily: fontFamily.regular,
     fontSize: fontSize.body,
   },
   button: {
-    backgroundColor: colors.accent,
-    borderRadius: 12,
+    backgroundColor: colors.primary,
+    borderRadius: radius.pill,
     padding: 16,
     alignItems: 'center',
     marginTop: spacing.md,
   },
   buttonText: {
-    color: '#FFFFFF',
-    fontSize: fontSize.body,
-    fontWeight: fontWeight.bold,
+    color: colors.onPrimary,
+    fontSize: fontSize.subtitle,
+    fontFamily: fontFamily.bold,
   },
   footer: {
     flexDirection: 'row',
@@ -159,5 +172,5 @@ const styles = StyleSheet.create({
     marginTop: spacing.lg,
   },
   footerText: { color: colors.textMuted },
-  link: { color: colors.accent, fontWeight: fontWeight.bold },
+  link: { color: colors.primary, fontFamily: fontFamily.bold },
 });

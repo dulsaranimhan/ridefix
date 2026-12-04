@@ -1,5 +1,5 @@
 import { Image, ScrollView, StyleSheet, Text } from 'react-native';
-import { colors, fontSize, radius, spacing } from '@ridefix/ui-tokens';
+import { colors, fontFamily, fontSize, radius, spacing } from '@ridefix/ui-tokens';
 import { photoSource, useRequestPhotos } from '../lib/extras-api';
 
 /** The photos a driver added to a request. Shows nothing when there are none. */
@@ -9,7 +9,11 @@ export function RequestPhotos({ requestId, size = 96 }: { requestId: string; siz
   return (
     <>
       <Text style={styles.label}>Driver’s photos</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.row}
+      >
         {photos.map((photo) => (
           <Image
             key={photo.id}
@@ -24,7 +28,7 @@ export function RequestPhotos({ requestId, size = 96 }: { requestId: string; siz
 }
 
 const styles = StyleSheet.create({
-  label: { color: colors.textMuted, fontSize: fontSize.caption },
+  label: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: fontSize.caption },
   row: { gap: spacing.sm },
-  photo: { borderRadius: radius.md, backgroundColor: '#E7E9EE' },
+  photo: { borderRadius: radius.md, backgroundColor: colors.surfaceAlt },
 });

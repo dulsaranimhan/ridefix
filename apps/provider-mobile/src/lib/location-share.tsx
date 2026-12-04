@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { ReactNode } from 'react';
 import * as Location from 'expo-location';
 import { io, type Socket } from 'socket.io-client';
@@ -69,7 +77,9 @@ export function LocationShareProvider({ children }: { children: ReactNode }) {
   // Compare jobs by ID: the Active job screen sets a fresh object on every refresh.
   const jobId = activeJob?.requestId ?? null;
 
-  const readPosition = useCallback(async (): Promise<Point & { heading?: number; speed?: number }> => {
+  const readPosition = useCallback(async (): Promise<
+    Point & { heading?: number; speed?: number }
+  > => {
     if (demoMode) {
       const job = jobRef.current;
       if (job) demoPosition.current = stepTowards(demoPosition.current, job);
@@ -77,9 +87,13 @@ export function LocationShareProvider({ children }: { children: ReactNode }) {
     }
     const permission = await Location.requestForegroundPermissionsAsync();
     if (permission.status !== 'granted') {
-      throw new Error('Location permission is off. Allow it in Settings, or turn on Demo location.');
+      throw new Error(
+        'Location is off for RideFix. Turn it on in Settings so drivers nearby can find you.',
+      );
     }
-    const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+    const { coords } = await Location.getCurrentPositionAsync({
+      accuracy: Location.Accuracy.Balanced,
+    });
     return {
       lat: coords.latitude,
       lng: coords.longitude,
@@ -124,9 +138,10 @@ export function LocationShareProvider({ children }: { children: ReactNode }) {
       if (!socket?.connected) return;
       try {
         const position = await readPosition();
-        const ack = (await socket
-          .timeout(5_000)
-          .emitWithAck('location:update', { ...position, requestId: jobRef.current?.requestId })) as Ack;
+        const ack = (await socket.timeout(5_000).emitWithAck('location:update', {
+          ...position,
+          requestId: jobRef.current?.requestId,
+        })) as Ack;
         if (!active) return;
         if (!ack.ok) throw new Error(`Tracking refused the location (${ack.error ?? 'unknown'})`);
         setLastSent({ lat: position.lat, lng: position.lng, at: new Date() });

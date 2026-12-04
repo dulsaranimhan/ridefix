@@ -3,7 +3,7 @@ import * as Location from 'expo-location';
 import { useCallback, useEffect, useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { fontSize, fontWeight, radius, spacing } from '@ridefix/ui-tokens';
+import { fontFamily, fontSize, radius, spacing } from '@ridefix/ui-tokens';
 import { OutlineButton, PrimaryButton } from '../../components/PrimaryButton';
 import { PrototypeMap } from '../../components/PrototypeMap';
 import { LiveMap } from '../../components/live-map/LiveMap';
@@ -366,7 +366,9 @@ function PhotoPicker({
         ? await ImagePicker.requestCameraPermissionsAsync()
         : await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      setError(`Allow ${source === 'camera' ? 'camera' : 'photo'} access in Settings to add photos.`);
+      setError(
+        `Allow ${source === 'camera' ? 'camera' : 'photo'} access in Settings to add photos.`,
+      );
       return;
     }
     const options: ImagePicker.ImagePickerOptions = {
@@ -577,7 +579,7 @@ const styles = StyleSheet.create({
   brandText: { gap: spacing.xs, flex: 1 },
   placeRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   heading: { gap: spacing.xs },
-  title: { color: ui.ink, fontSize: 25, fontWeight: fontWeight.bold },
+  title: { color: ui.ink, fontSize: 25, fontFamily: fontFamily.bold },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   serviceCard: {
     flexBasis: '47%',
@@ -591,9 +593,9 @@ const styles = StyleSheet.create({
     minHeight: 170,
   },
   serviceTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  selectedCard: { borderColor: ui.orange, borderWidth: 1.5, backgroundColor: '#FFF9F5' },
-  cardTitle: { color: ui.ink, fontSize: fontSize.subtitle - 1, fontWeight: fontWeight.semibold },
-  cardTitleSmall: { color: ui.ink, fontSize: fontSize.body, fontWeight: fontWeight.semibold },
+  selectedCard: { borderColor: ui.orange, borderWidth: 1.5, backgroundColor: ui.tint },
+  cardTitle: { color: ui.ink, fontSize: fontSize.subtitle - 1, fontFamily: fontFamily.medium },
+  cardTitleSmall: { color: ui.ink, fontSize: fontSize.body, fontFamily: fontFamily.medium },
   vehicleRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -615,7 +617,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     paddingHorizontal: spacing.lg,
   },
-  searchInput: { flex: 1, paddingVertical: spacing.md, color: ui.ink, fontSize: fontSize.body },
+  searchInput: {
+    flex: 1,
+    paddingVertical: spacing.md,
+    color: ui.ink,
+    fontFamily: fontFamily.regular,
+    fontSize: fontSize.body,
+  },
   locate: {
     width: 46,
     height: 46,
@@ -642,7 +650,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
-  editText: { color: ui.ink, fontSize: fontSize.caption + 1 },
+  editText: { color: ui.ink, fontFamily: fontFamily.regular, fontSize: fontSize.caption + 1 },
   reviewCard: {
     backgroundColor: ui.card,
     borderWidth: 1,
@@ -657,7 +665,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
   },
   reviewLine: { borderBottomWidth: 1, borderBottomColor: ui.line },
-  reviewLabel: { color: ui.muted, fontSize: fontSize.caption },
+  reviewLabel: { color: ui.muted, fontFamily: fontFamily.regular, fontSize: fontSize.caption },
   shield: {
     flexDirection: 'row',
     gap: spacing.sm,

@@ -26,10 +26,10 @@ export function liveMapHtml(driver: MapPoint): string {
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
-  html, body, #map { margin: 0; height: 100%; background: #e8e6df; }
+  html, body, #map { margin: 0; height: 100%; background: #262B36; }
   .pin { width: 18px; height: 18px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
-  .driver { background: #ee7a3a; }
-  .provider { background: #1f2430; width: 22px; height: 22px; }
+  .driver { background: #FF6B3D; }
+  .provider { background: #14161A; border-color: #FBBA00; width: 22px; height: 22px; }
 </style>
 </head><body><div id="map"></div>
 <script>
@@ -44,7 +44,7 @@ export function liveMapHtml(driver: MapPoint): string {
   function moveProvider(lat, lng) {
     if (!provider) {
       provider = L.marker([lat, lng], { icon: icon('provider') }).addTo(map).bindTooltip('Provider');
-      line = L.polyline([[lat, lng], [s.driver.lat, s.driver.lng]], { color: '#1f2430', weight: 3, dashArray: '6 8' }).addTo(map);
+      line = L.polyline([[lat, lng], [s.driver.lat, s.driver.lng]], { color: '#14161A', weight: 3, dashArray: '6 8' }).addTo(map);
     } else {
       provider.setLatLng([lat, lng]);
       line.setLatLngs([[lat, lng], [s.driver.lat, s.driver.lng]]);

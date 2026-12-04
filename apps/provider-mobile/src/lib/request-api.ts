@@ -97,9 +97,8 @@ export async function requestApi<T>(path: string, init?: RequestInit): Promise<T
       },
     });
   } catch {
-    throw new Error(
-      `Cannot reach the RideFix API at ${apiBaseUrl}. Check that the backend is running and this device is on the same network.`,
-    );
+    if (__DEV__) console.warn(`RideFix API not reachable at ${apiBaseUrl}${path}`);
+    throw new Error('Can’t connect to RideFix. Check your internet connection and try again.');
   } finally {
     clearTimeout(timer);
   }
@@ -109,8 +108,17 @@ export async function requestApi<T>(path: string, init?: RequestInit): Promise<T
     throw new ApiError(
       response.status,
       body.error?.code,
-      body.error?.message ?? `Request failed (${response.status})`,
+      body.error?.message ?? friendlyStatus(response.status),
     );
   }
   return (await response.json()) as T;
+}
+
+/** A message a person can act on, for errors the API did not explain. */
+function friendlyStatus(status: number): string {
+  if (status === 401) return 'Your session has ended. Please sign in again.';
+  if (status === 403) return 'You don’t have access to this.';
+  if (status === 404) return 'We couldn’t find that. It may have been removed.';
+  if (status >= 500) return 'RideFix is having trouble right now. Please try again in a moment.';
+  return 'Something went wrong. Please try again.';
 }

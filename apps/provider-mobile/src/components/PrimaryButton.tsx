@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text } from 'react-native';
-import { colors, fontSize, fontWeight, primaryGradient, radius, spacing } from '@ridefix/ui-tokens';
+import { colors, fontFamily, fontSize, primaryGradient, radius, spacing } from '@ridefix/ui-tokens';
 
 interface Props {
   title: string;
@@ -33,5 +33,5 @@ const styles = StyleSheet.create({
   wrap: { borderRadius: radius.pill, overflow: 'hidden' },
   dim: { opacity: 0.7 },
   gradient: { paddingVertical: spacing.lg, paddingHorizontal: spacing.xl, alignItems: 'center' },
-  label: { color: colors.onPrimary, fontSize: fontSize.subtitle, fontWeight: fontWeight.bold },
+  label: { color: colors.onPrimary, fontSize: fontSize.subtitle, fontFamily: fontFamily.bold },
 });

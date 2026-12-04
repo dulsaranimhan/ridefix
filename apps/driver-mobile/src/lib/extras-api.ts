@@ -85,17 +85,14 @@ export async function uploadPhoto(requestId: string, localUri: string, mimeType 
   const file = await fetch(localUri);
   const body = await file.blob();
   const token = getAuthToken();
-  const response = await fetch(
-    `${apiBaseUrl}/requests/${encodeURIComponent(requestId)}/photos`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': mimeType === 'image/png' ? 'image/png' : 'image/jpeg',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body,
+  const response = await fetch(`${apiBaseUrl}/requests/${encodeURIComponent(requestId)}/photos`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': mimeType === 'image/png' ? 'image/png' : 'image/jpeg',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-  );
+    body,
+  });
   if (!response.ok) {
     const error = (await response.json().catch(() => ({}))) as { error?: { message?: string } };
     throw new Error(error.error?.message ?? `Photo upload failed (${response.status})`);

@@ -262,9 +262,7 @@ export function DriverDataProvider({ children }: { children: ReactNode }) {
       refreshing = true;
       const startedAtVersion = requestVersion.current;
       try {
-        const result = await requestApi<{ requests: RideRequest[] }>(
-          '/requests',
-        );
+        const result = await requestApi<{ requests: RideRequest[] }>('/requests');
         if (!active || startedAtVersion !== requestVersion.current) return;
         setRequests(result.requests);
         const latest = result.requests[0];

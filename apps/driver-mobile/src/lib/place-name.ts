@@ -64,7 +64,11 @@ export async function placeNameAt(latitude: number, longitude: number): Promise<
   try {
     const [match] = await Location.reverseGeocodeAsync({ latitude, longitude });
     if (match) {
-      return joinUnique([match.street, match.district ?? match.name, match.city ?? match.subregion]);
+      return joinUnique([
+        match.street,
+        match.district ?? match.name,
+        match.city ?? match.subregion,
+      ]);
     }
   } catch {
     // Not available on every platform.
@@ -77,7 +81,12 @@ export async function findPlace(
   address: string,
 ): Promise<{ latitude: number; longitude: number } | null> {
   try {
-    const query = new URLSearchParams({ format: 'jsonv2', q: address, countrycodes: 'lk', limit: '1' });
+    const query = new URLSearchParams({
+      format: 'jsonv2',
+      q: address,
+      countrycodes: 'lk',
+      limit: '1',
+    });
     const [hit] = await fetchJson<{ lat: string; lon: string }[]>(`${NOMINATIM}/search?${query}`);
     if (hit) return { latitude: Number(hit.lat), longitude: Number(hit.lon) };
   } catch {

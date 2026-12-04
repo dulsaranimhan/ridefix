@@ -1,7 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { fontSize, fontWeight, radius, spacing } from '@ridefix/ui-tokens';
+import { fontFamily, fontSize, radius, spacing } from '@ridefix/ui-tokens';
 import { OutlineButton, PrimaryButton } from '../../components/PrimaryButton';
 import { ErrorText, FlowScreen, Muted } from '../../components/Screen';
 import { FilterChip, Pill, ProviderAvatar, Rating } from '../../components/parts';
@@ -300,7 +300,7 @@ export function ConfirmProvider({
         {bid.distanceKm !== null && <DetailRow label="Distance" value={`${bid.distanceKm} km`} />}
         <DetailRow label="Payment Method" value="Cash" last />
       </View>
-      <Muted>Online payment is not connected. Please pay the provider directly.</Muted>
+      <Muted>You pay the provider in cash when the job is done.</Muted>
       {!!error && <ErrorText>{error}</ErrorText>}
     </FlowScreen>
   );
@@ -317,7 +317,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
   },
-  timerText: { color: ui.orangeDeep, fontSize: fontSize.body - 1, fontWeight: fontWeight.semibold },
+  timerText: { color: ui.orangeDeep, fontSize: fontSize.body - 1, fontFamily: fontFamily.medium },
   filterScroll: { flexGrow: 0 },
   filters: { flexDirection: 'row', gap: spacing.sm },
   card: {
@@ -330,17 +330,17 @@ const styles = StyleSheet.create({
   },
   offerTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   offerBottom: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  provider: { color: ui.ink, fontSize: fontSize.body + 1, fontWeight: fontWeight.semibold },
+  provider: { color: ui.ink, fontSize: fontSize.body + 1, fontFamily: fontFamily.medium },
   priceBlock: { alignItems: 'flex-end', gap: 2 },
-  price: { color: ui.ink, fontSize: fontSize.body + 1, fontWeight: fontWeight.bold },
-  small: { color: ui.muted, fontSize: fontSize.caption },
+  price: { color: ui.ink, fontSize: fontSize.body + 1, fontFamily: fontFamily.bold },
+  small: { color: ui.muted, fontFamily: fontFamily.regular, fontSize: fontSize.caption },
   view: {
     backgroundColor: ui.orange,
     borderRadius: radius.pill,
     paddingHorizontal: 20,
     paddingVertical: 9,
   },
-  viewText: { color: '#FFFFFF', fontSize: fontSize.body - 1, fontWeight: fontWeight.semibold },
+  viewText: { color: ui.onAccent, fontSize: fontSize.body - 1, fontFamily: fontFamily.medium },
   compare: { flexDirection: 'row', gap: spacing.sm, paddingTop: spacing.sm },
   compareCard: {
     flex: 1,
@@ -354,7 +354,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     minWidth: 0,
   },
-  bestCard: { borderColor: ui.orange, borderWidth: 1.5, backgroundColor: '#FFF9F5' },
+  bestCard: { borderColor: ui.orange, borderWidth: 1.5, backgroundColor: ui.tint },
   bestTag: {
     position: 'absolute',
     top: -11,
@@ -363,20 +363,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 3,
   },
-  bestTagText: { color: '#FFFFFF', fontSize: 11, fontWeight: fontWeight.semibold },
+  bestTagText: { color: ui.onAccent, fontSize: 11, fontFamily: fontFamily.medium },
   compareName: {
     color: ui.ink,
     fontSize: fontSize.caption + 1,
-    fontWeight: fontWeight.semibold,
+    fontFamily: fontFamily.medium,
     textAlign: 'center',
     minHeight: 34,
   },
-  comparePrice: { color: ui.ink, fontSize: fontSize.body - 1, fontWeight: fontWeight.bold },
+  comparePrice: { color: ui.ink, fontSize: fontSize.body - 1, fontFamily: fontFamily.bold },
   compareLine: { height: 1, alignSelf: 'stretch', backgroundColor: ui.line },
   compareSpacer: { flexGrow: 1, minHeight: spacing.sm },
   metric: { alignItems: 'center', gap: 2 },
   metricValue: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  metricText: { color: ui.ink, fontSize: fontSize.caption + 1, fontWeight: fontWeight.semibold },
+  metricText: { color: ui.ink, fontSize: fontSize.caption + 1, fontFamily: fontFamily.medium },
   noteBox: {
     flexDirection: 'row',
     gap: spacing.sm,
@@ -385,10 +385,10 @@ const styles = StyleSheet.create({
     padding: spacing.md,
   },
   detailHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  detailName: { color: ui.ink, fontSize: fontSize.title, fontWeight: fontWeight.bold },
-  detailPrice: { color: ui.ink, fontSize: 30, fontWeight: fontWeight.bold },
+  detailName: { color: ui.ink, fontSize: fontSize.title, fontFamily: fontFamily.bold },
+  detailPrice: { color: ui.ink, fontSize: 30, fontFamily: fontFamily.bold },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   section: { gap: spacing.sm },
-  sectionTitle: { color: ui.ink, fontSize: fontSize.body + 1, fontWeight: fontWeight.semibold },
+  sectionTitle: { color: ui.ink, fontSize: fontSize.body + 1, fontFamily: fontFamily.medium },
   confirmProvider: { flexDirection: 'row', alignItems: 'center' },
 });

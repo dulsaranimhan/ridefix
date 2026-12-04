@@ -14,7 +14,11 @@ export function StarPicker({
   size?: number;
 }) {
   return (
-    <View style={styles.row} accessibilityRole="adjustable" accessibilityValue={{ min: 0, max: 5, now: value }}>
+    <View
+      style={styles.row}
+      accessibilityRole="adjustable"
+      accessibilityValue={{ min: 0, max: 5, now: value }}
+    >
       {[1, 2, 3, 4, 5].map((star) => (
         <Pressable
           key={star}

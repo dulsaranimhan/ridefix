@@ -1,13 +1,20 @@
+import {
+  SpaceGrotesk_400Regular,
+  SpaceGrotesk_500Medium,
+  SpaceGrotesk_700Bold,
+  useFonts,
+} from '@expo-google-fonts/space-grotesk';
+import * as SplashScreen from 'expo-splash-screen';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { DarkTheme, NavigationContainer } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { colors } from '@ridefix/ui-tokens';
+import { colors, fontFamily } from '@ridefix/ui-tokens';
 import { LocationShareProvider } from './src/lib/location-share';
 import { AuthProvider, useAuth } from './src/lib/auth';
 
@@ -18,13 +25,15 @@ import { ProfileScreen } from './src/screens/ProfileScreen';
 import { LoginScreen } from './src/screens/LoginScreen';
 import { RegisterScreen } from './src/screens/RegisterScreen';
 
+void SplashScreen.preventAutoHideAsync();
+
 const Tab = createBottomTabNavigator();
 
 const theme = {
-  ...DefaultTheme,
+  ...DarkTheme,
   colors: {
-    ...DefaultTheme.colors,
-    primary: colors.accent,
+    ...DarkTheme.colors,
+    primary: colors.primary,
     background: colors.background,
     card: colors.background,
     text: colors.text,
@@ -44,7 +53,9 @@ function ProviderTabs() {
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor: colors.accent,
+        tabBarActiveTintColor: colors.primary,
+        tabBarStyle: { backgroundColor: colors.panel, borderTopColor: colors.border },
+        tabBarLabelStyle: { fontFamily: fontFamily.medium },
         tabBarInactiveTintColor: colors.textMuted,
         tabBarIcon: ({ color, size }) => (
           <Ionicons name={TAB_ICONS[route.name] ?? 'ellipse-outline'} size={size} color={color} />
@@ -75,7 +86,7 @@ function Root() {
               backgroundColor: colors.background,
             }}
           >
-            <ActivityIndicator size="large" color={colors.accent} />
+            <ActivityIndicator size="large" color={colors.primary} />
           </View>
         ) : user ? (
           <LocationShareProvider key={user.id}>
@@ -88,12 +99,23 @@ function Root() {
         )}
       </NavigationContainer>
 
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
     </SafeAreaProvider>
   );
 }
 
 export default function App() {
+  // Keep the splash screen up until the brand font is ready, so text never jumps.
+  const [fontsLoaded, fontError] = useFonts({
+    SpaceGrotesk_400Regular,
+    SpaceGrotesk_500Medium,
+    SpaceGrotesk_700Bold,
+  });
+  useEffect(() => {
+    if (fontsLoaded || fontError) void SplashScreen.hideAsync();
+  }, [fontsLoaded, fontError]);
+  if (!fontsLoaded && !fontError) return null;
+
   return (
     <AuthProvider>
       <Root />

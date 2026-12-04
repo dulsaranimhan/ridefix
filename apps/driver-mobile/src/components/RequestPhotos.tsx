@@ -14,7 +14,11 @@ export function RequestPhotos({
 }) {
   if (photos.length === 0) return null;
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.row}
+    >
       {photos.map((photo) => (
         <Image
           key={photo.id}
@@ -29,5 +33,5 @@ export function RequestPhotos({
 
 const styles = StyleSheet.create({
   row: { gap: spacing.sm },
-  photo: { borderRadius: radius.md, backgroundColor: '#E7E9EE' },
+  photo: { borderRadius: radius.md, backgroundColor: '#262B36' },
 });

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
-import { colors, fontSize, fontWeight } from '@ridefix/ui-tokens';
+import { colors, fontFamily, fontSize } from '@ridefix/ui-tokens';
 import { RequestPhotos } from '../components/RequestPhotos';
 import { Card, Muted, Screen } from '../components/Screen';
 import { PrimaryButton } from '../components/PrimaryButton';
@@ -233,29 +233,35 @@ export function JobsScreen() {
               <Text style={styles.cardTitle}>Location sharing</Text>
               <Muted>
                 {share.lastSent
-                  ? `Sent ${share.lastSent.at.toLocaleTimeString()} (${share.lastSent.lat.toFixed(4)}, ${share.lastSent.lng.toFixed(4)})`
-                  : 'Starting…'}
+                  ? `Live · updated ${share.lastSent.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                  : 'Finding your location…'}
               </Muted>
               {!!share.error && <Text style={styles.shareError}>{share.error}</Text>}
             </View>
           </View>
-          <View style={styles.row}>
-            <View style={styles.availabilityInfo}>
-              <Text style={styles.cardTitle}>Demo location</Text>
-              <Muted>For testing: start in Borella and drive to the job instead of using GPS.</Muted>
+          {__DEV__ && (
+            <View style={styles.row}>
+              <View style={styles.availabilityInfo}>
+                <Text style={styles.cardTitle}>Demo location</Text>
+                <Muted>
+                  For testing: start in Borella and drive to the job instead of using GPS.
+                </Muted>
+              </View>
+              <Switch
+                value={share.demoMode}
+                onValueChange={share.setDemoMode}
+                trackColor={{ true: colors.primary, false: colors.textMuted }}
+              />
             </View>
-            <Switch
-              value={share.demoMode}
-              onValueChange={share.setDemoMode}
-              trackColor={{ true: colors.primary, false: colors.textMuted }}
-            />
-          </View>
+          )}
         </Card>
       )}
 
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Nearby Requests</Text>
-        <Text style={styles.count}>{jobs.length} jobs</Text>
+        <Text style={styles.count}>
+          {jobs.length} {jobs.length === 1 ? 'job' : 'jobs'}
+        </Text>
       </View>
 
       {!available ? (
@@ -278,10 +284,7 @@ export function JobsScreen() {
                 <Text style={styles.description}>{item.problemDescription}</Text>
 
                 {!!item.vehicleDescription && <Muted>Vehicle: {item.vehicleDescription}</Muted>}
-                <Muted>
-                  Location:{' '}
-                  {item.locationAddress || 'Near you'}
-                </Muted>
+                <Muted>Location: {item.locationAddress || 'Near you'}</Muted>
                 <Muted>Created: {new Date(item.createdAt).toLocaleString()}</Muted>
                 <RequestPhotos requestId={item.id} size={80} />
 
@@ -354,7 +357,7 @@ export function JobsScreen() {
 }
 
 const styles = StyleSheet.create({
-  message: { color: colors.text, fontSize: 14 },
+  message: { color: colors.text, fontFamily: fontFamily.regular, fontSize: 14 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -367,13 +370,13 @@ const styles = StyleSheet.create({
   cardTitle: {
     color: colors.text,
     fontSize: fontSize.body,
-    fontWeight: fontWeight.semibold,
+    fontFamily: fontFamily.medium,
   },
-  shareError: { color: colors.danger, fontSize: 13, marginTop: 4 },
+  shareError: { color: colors.danger, fontFamily: fontFamily.regular, fontSize: 13, marginTop: 4 },
   panelTitle: {
     color: colors.onPanel,
     fontSize: fontSize.subtitle,
-    fontWeight: fontWeight.semibold,
+    fontFamily: fontFamily.medium,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -385,10 +388,11 @@ const styles = StyleSheet.create({
   sectionTitle: {
     color: colors.text,
     fontSize: fontSize.subtitle,
-    fontWeight: fontWeight.semibold,
+    fontFamily: fontFamily.medium,
   },
   count: {
     color: colors.textMuted,
+    fontFamily: fontFamily.regular,
     fontSize: 12,
   },
   list: {
@@ -410,9 +414,9 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     gap: 2,
   },
-  etaValue: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: fontWeight.semibold },
-  formTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: fontWeight.semibold },
-  inputLabel: { color: colors.text, fontSize: 13, fontWeight: fontWeight.semibold },
+  etaValue: { color: colors.text, fontSize: fontSize.subtitle, fontFamily: fontFamily.medium },
+  formTitle: { color: colors.text, fontSize: fontSize.subtitle, fontFamily: fontFamily.medium },
+  inputLabel: { color: colors.text, fontSize: 13, fontFamily: fontFamily.medium },
   input: {
     borderWidth: 1,
     borderColor: colors.border,
@@ -422,7 +426,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     backgroundColor: colors.background,
   },
-  bidStatus: { color: colors.primary, fontWeight: fontWeight.semibold, marginTop: 8 },
+  bidStatus: { color: colors.primary, fontFamily: fontFamily.medium, marginTop: 8 },
   jobHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -432,15 +436,16 @@ const styles = StyleSheet.create({
   jobTitle: {
     color: colors.text,
     fontSize: fontSize.subtitle,
-    fontWeight: fontWeight.semibold,
+    fontFamily: fontFamily.medium,
   },
   status: {
     color: colors.primary,
     fontSize: 12,
-    fontWeight: fontWeight.semibold,
+    fontFamily: fontFamily.medium,
   },
   description: {
     color: colors.text,
+    fontFamily: fontFamily.regular,
     fontSize: 14,
     marginBottom: 10,
   },
