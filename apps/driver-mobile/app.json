@@ -3,10 +3,10 @@
     "name": "RideFix",
     "slug": "driver-mobile",
     "scheme": "ridefix",
-    "version": "0.0.0",
+    "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "plugins": [
       [
         "expo-location",
@@ -20,7 +20,17 @@
           "photosPermission": "RideFix uses your photos so you can show the provider the problem.",
           "cameraPermission": "RideFix uses the camera so you can show the provider the problem."
         }
-      ]
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#FBBA00"
+        }
+      ],
+      "expo-font"
     ],
     "ios": {
       "bundleIdentifier": "lk.ridefix.driver",
@@ -29,11 +39,20 @@
     "android": {
       "package": "lk.ridefix.driver",
       "adaptiveIcon": {
-        "backgroundColor": "#FFFFFF",
+        "backgroundColor": "#FBBA00",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       }
-    }
+    },
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FBBA00"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "backgroundColor": "#1A1D24"
   }
 }
