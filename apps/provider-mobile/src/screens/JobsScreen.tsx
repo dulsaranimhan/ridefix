@@ -2,9 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { colors, fontSize, fontWeight } from '@ridefix/ui-tokens';
+import { RequestPhotos } from '../components/RequestPhotos';
 import { Card, Muted, Screen } from '../components/Screen';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { useLocationShare } from '../lib/location-share';
+import { AVERAGE_SPEED_KMH, estimateTrip, type TripEstimate } from '../lib/eta';
 import { getProvider } from '../lib/provider-identity';
 import { requestApi, type Bid, type RideRequest } from '../lib/request-api';
 
@@ -27,12 +29,37 @@ export function JobsScreen() {
   const [saving, setSaving] = useState(false);
   const [selectedJob, setSelectedJob] = useState<RideRequest | null>(null);
   const [bidPrice, setBidPrice] = useState('');
-  const [estimatedMinutes, setEstimatedMinutes] = useState('');
+  const [estimate, setEstimate] = useState<TripEstimate | null>(null);
+  const [estimating, setEstimating] = useState(false);
   const [submittingBid, setSubmittingBid] = useState(false);
   const [myBids, setMyBids] = useState<Bid[]>([]);
   const [message, setMessage] = useState('');
   const share = useLocationShare();
   const { setOnline } = share;
+  const here = share.lastSent;
+
+  // The arrival time comes from the distance to the driver, not from the provider typing it.
+  useEffect(() => {
+    if (!selectedJob || !here) {
+      setEstimate(null);
+      return;
+    }
+    let active = true;
+    setEstimating(true);
+    void estimateTrip(here, {
+      lat: selectedJob.locationLatitude,
+      lng: selectedJob.locationLongitude,
+    }).then((result) => {
+      if (!active) return;
+      setEstimate(result);
+      setEstimating(false);
+    });
+    return () => {
+      active = false;
+    };
+    // Estimate once per opened bid form, from where the provider is at that moment.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedJob?.id, here === null]);
 
   // Online providers share their location so Matching can find them for nearby requests.
   useEffect(() => {
@@ -115,13 +142,12 @@ export function JobsScreen() {
   const submitBid = async () => {
     if (!selectedJob) return;
     const price = Number(bidPrice);
-    const minutes = Number(estimatedMinutes);
     if (!Number.isInteger(price) || price <= 0) {
       setMessage('Enter the price in whole rupees.');
       return;
     }
-    if (!Number.isInteger(minutes) || minutes <= 0) {
-      setMessage('Enter the arrival time in whole minutes.');
+    if (!estimate) {
+      setMessage('Waiting for your location to work out the arrival time.');
       return;
     }
     setSubmittingBid(true);
@@ -135,12 +161,12 @@ export function JobsScreen() {
           providerId: provider.id,
           providerName: provider.name,
           priceLkr: price,
-          etaMinutes: minutes,
+          etaMinutes: estimate.etaMinutes,
+          distanceKm: Math.round(estimate.distanceKm * 100) / 100,
         }),
       });
       setSelectedJob(null);
       setBidPrice('');
-      setEstimatedMinutes('');
       setMessage('Your bid has been sent to the driver.');
       await loadJobsAndBids();
     } catch (error) {
@@ -254,9 +280,10 @@ export function JobsScreen() {
                 {!!item.vehicleDescription && <Muted>Vehicle: {item.vehicleDescription}</Muted>}
                 <Muted>
                   Location:{' '}
-                  {item.locationAddress ?? `${item.locationLatitude}, ${item.locationLongitude}`}
+                  {item.locationAddress || 'Near you'}
                 </Muted>
                 <Muted>Created: {new Date(item.createdAt).toLocaleString()}</Muted>
+                <RequestPhotos requestId={item.id} size={80} />
 
                 {openBid ? (
                   <>
@@ -272,7 +299,6 @@ export function JobsScreen() {
                     onPress={() => {
                       setSelectedJob(selectedJob?.id === item.id ? null : item);
                       setBidPrice('');
-                      setEstimatedMinutes('');
                     }}
                   />
                 )}
@@ -288,19 +314,27 @@ export function JobsScreen() {
                       placeholder="Enter your price"
                       style={styles.input}
                     />
-                    <Text style={styles.inputLabel}>Estimated Arrival Time (minutes)</Text>
-                    <TextInput
-                      accessibilityLabel="Estimated arrival time in minutes"
-                      value={estimatedMinutes}
-                      onChangeText={setEstimatedMinutes}
-                      keyboardType="number-pad"
-                      placeholder="Enter minutes"
-                      style={styles.input}
-                    />
+                    <Text style={styles.inputLabel}>Estimated Arrival Time</Text>
+                    {estimate ? (
+                      <View style={styles.etaBox}>
+                        <Text style={styles.etaValue}>{estimate.etaMinutes} min</Text>
+                        <Muted>
+                          {estimate.distanceKm.toFixed(1)} km
+                          {estimate.basis === 'road' ? ' by road' : ' (approximate)'} at{' '}
+                          {AVERAGE_SPEED_KMH} km/h average
+                        </Muted>
+                      </View>
+                    ) : (
+                      <Muted>
+                        {estimating || here
+                          ? 'Working out the arrival time...'
+                          : 'Waiting for your location. Turn on Available for jobs.'}
+                      </Muted>
+                    )}
                     <PrimaryButton
                       title={submittingBid ? 'Submitting...' : 'Submit Bid'}
                       onPress={() => void submitBid()}
-                      disabled={submittingBid}
+                      disabled={submittingBid || !estimate}
                     />
                   </View>
                 )}
@@ -368,6 +402,15 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
     gap: 8,
   },
+  etaBox: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 2,
+  },
+  etaValue: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: fontWeight.semibold },
   formTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: fontWeight.semibold },
   inputLabel: { color: colors.text, fontSize: 13, fontWeight: fontWeight.semibold },
   input: {

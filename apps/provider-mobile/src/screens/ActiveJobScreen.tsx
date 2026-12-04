@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text } from 'react-native';
 import { colors, fontSize, fontWeight, spacing } from '@ridefix/ui-tokens';
 import { PrimaryButton } from '../components/PrimaryButton';
+import { RequestPhotos } from '../components/RequestPhotos';
 import { Card, Muted, Screen } from '../components/Screen';
+import { getReview, stars, type Review } from '../lib/extras-api';
 import { useLocationShare } from '../lib/location-share';
 import { getProvider } from '../lib/provider-identity';
 import { requestApi, type RideRequest, type RequestStatus } from '../lib/request-api';
@@ -12,7 +14,25 @@ export function ActiveJobScreen() {
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
   const [message, setMessage] = useState('');
+  const [review, setReview] = useState<Review | null>(null);
   const { setActiveJob } = useLocationShare();
+
+  // Once the job is done, show the driver's review as soon as they leave one.
+  useEffect(() => {
+    setReview(null);
+    if (!job || job.status !== 'Completed') return;
+    let active = true;
+    const load = () =>
+      getReview(job.id)
+        .then((result) => active && setReview(result))
+        .catch(() => undefined);
+    void load();
+    const timer = setInterval(() => void load(), 8000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [job?.id, job?.status]);
 
   // While driving to or working on a job, the location goes live to that job's driver.
   useEffect(() => {
@@ -92,18 +112,30 @@ export function ActiveJobScreen() {
             <Text style={styles.darkBody}>{job.problemDescription}</Text>
             <Text style={styles.darkBody}>{job.locationAddress || 'Location not provided'}</Text>
           </Card>
+          <RequestPhotos requestId={job.id} />
           <Card>
             <Text style={styles.status}>
               {job.status === 'Completed' ? 'Service completed' : job.status}
             </Text>
-            <Muted>Driver ID: {job.driverId.slice(0, 8)}</Muted>
             {job.status === 'Completed' ? (
-              <Card dark>
-                <Text style={styles.darkTitle}>Payment by cash</Text>
-                <Text style={styles.darkBody}>
-                  Collect payment directly from the driver. In-app payment is not connected.
-                </Text>
-              </Card>
+              <>
+                <Card dark>
+                  <Text style={styles.darkTitle}>Payment by cash</Text>
+                  <Text style={styles.darkBody}>
+                    Collect payment directly from the driver. In-app payment is not connected.
+                  </Text>
+                </Card>
+                {review ? (
+                  <>
+                    <Text style={styles.reviewStars}>{stars(review.rating)}</Text>
+                    <Muted>
+                      {review.comment ? `“${review.comment}”` : 'The driver left a rating.'}
+                    </Muted>
+                  </>
+                ) : (
+                  <Muted>Waiting for the driver’s review.</Muted>
+                )}
+              </>
             ) : (
               <PrimaryButton
                 title={
@@ -136,5 +168,6 @@ const styles = StyleSheet.create({
   darkTitle: { color: colors.onPanel, fontSize: fontSize.body, fontWeight: fontWeight.semibold },
   darkBody: { color: colors.onPanel, opacity: 0.85, fontSize: fontSize.body },
   status: { color: colors.accent, fontSize: fontSize.subtitle, fontWeight: fontWeight.bold },
+  reviewStars: { color: colors.accent, fontSize: fontSize.subtitle },
   message: { color: colors.danger, fontSize: fontSize.body, marginTop: spacing.sm },
 });

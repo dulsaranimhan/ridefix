@@ -1,6 +1,7 @@
 
 import { useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
@@ -31,14 +32,24 @@ const theme = {
   },
 };
 
+const TAB_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
+  Jobs: 'construct-outline',
+  'Active job': 'navigate-outline',
+  Notifications: 'notifications-outline',
+  Profile: 'person-circle-outline',
+};
+
 function ProviderTabs() {
   return (
     <Tab.Navigator
-      screenOptions={{
+      screenOptions={({ route }) => ({
         headerShown: false,
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.textMuted,
-      }}
+        tabBarIcon: ({ color, size }) => (
+          <Ionicons name={TAB_ICONS[route.name] ?? 'ellipse-outline'} size={size} color={color} />
+        ),
+      })}
     >
       <Tab.Screen name="Jobs" component={JobsScreen} />
       <Tab.Screen name="Active job" component={ActiveJobScreen} />

@@ -1,10 +1,12 @@
-import { Alert, Pressable, StyleSheet, Text } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Card, Muted, Screen } from '../components/Screen';
 import { useAuth } from '../lib/auth';
-import { colors, fontSize, fontWeight, spacing } from '@ridefix/ui-tokens';
+import { stars, useProviderRating } from '../lib/extras-api';
+import { colors, fontSize, fontWeight, radius, spacing } from '@ridefix/ui-tokens';
 
 export function ProfileScreen() {
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
+  const rating = useProviderRating(user?.id);
 
   async function handleLogout() {
     Alert.alert('Logout', 'Are you sure you want to logout?', [
@@ -23,11 +25,52 @@ export function ProfileScreen() {
     ]);
   }
 
+  const initial = (user?.fullName || user?.email || '?').trim().charAt(0).toUpperCase();
+
   return (
     <Screen title="Profile">
       <Card>
-        <Text style={styles.heading}>Provider Account</Text>
-        <Muted>Manage your RideFix provider account and business details.</Muted>
+        <View style={styles.identity}>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{initial}</Text>
+          </View>
+          <View style={styles.identityText}>
+            <Text style={styles.heading}>{user?.fullName || 'Provider'}</Text>
+            <Muted>{user?.email}</Muted>
+            {user?.createdAt ? (
+              <Muted>Member since {new Date(user.createdAt).toLocaleDateString()}</Muted>
+            ) : null}
+          </View>
+        </View>
+      </Card>
+
+      <View style={styles.stats}>
+        <View style={styles.stat}>
+          <Text style={styles.statValue}>
+            {rating?.average != null ? rating.average.toFixed(1) : '–'}
+          </Text>
+          <Text style={styles.statStars}>
+            {rating?.average != null ? stars(rating.average) : '☆☆☆☆☆'}
+          </Text>
+          <Muted>
+            {rating
+              ? rating.count === 0
+                ? 'No reviews yet'
+                : `${rating.count} review${rating.count === 1 ? '' : 's'}`
+              : 'Loading…'}
+          </Muted>
+        </View>
+        <View style={styles.stat}>
+          <Text style={styles.statValue}>{rating ? rating.completedJobs : '–'}</Text>
+          <Muted>Jobs completed</Muted>
+        </View>
+      </View>
+
+      <Card>
+        <Muted>
+          Drivers see your rating on every bid you send. Ratings come from drivers after a job is
+          completed.
+        </Muted>
       </Card>
 
       <Card>
@@ -40,20 +83,34 @@ export function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  heading: {
-    color: colors.text,
-    fontSize: fontSize.subtitle,
-    fontWeight: fontWeight.bold,
+  identity: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  identityText: { flex: 1, gap: 2 },
+  avatar: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.panel,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
+  avatarText: { color: colors.onPanel, fontSize: fontSize.title, fontWeight: fontWeight.bold },
+  heading: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: fontWeight.bold },
+  stats: { flexDirection: 'row', gap: spacing.lg },
+  stat: {
+    flex: 1,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    gap: 2,
+    alignItems: 'center',
+  },
+  statValue: { color: colors.text, fontSize: fontSize.display, fontWeight: fontWeight.bold },
+  statStars: { color: colors.accent, fontSize: fontSize.body },
   logoutButton: {
     backgroundColor: '#D9534F',
     padding: spacing.md,
     borderRadius: 12,
     alignItems: 'center',
   },
-  logoutText: {
-    color: '#FFFFFF',
-    fontSize: fontSize.body,
-    fontWeight: fontWeight.bold,
-  },
+  logoutText: { color: '#FFFFFF', fontSize: fontSize.body, fontWeight: fontWeight.bold },
 });
