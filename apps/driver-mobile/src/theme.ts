@@ -1,29 +1,37 @@
-// Driver app look from the RideFix Driver UI export. Shared spacing and text sizes stay in
-// @ridefix/ui-tokens; these colours are specific to this app.
+// Driver app colours, from the RideFix brand palette (flyers and website): amber primary,
+// coral accent, dark road-grey surfaces. Shared spacing and text sizes stay in @ridefix/ui-tokens.
 export const ui = {
-  background: '#FAFAFA',
-  card: '#FFFFFF',
-  ink: '#14161A',
-  muted: '#7A7F8A',
-  line: '#ECEDF0',
-  soft: '#F1F2F4',
-  dark: '#121317',
-  darkSoft: '#2A2C33',
-  orange: '#EE7A3A',
-  orangeDeep: '#EC6A3C',
-  tint: '#FEF1EA',
-  amber: '#F2A33A',
-  amberTint: '#FDF3E0',
-  green: '#4CA861',
-  greenTint: '#E9F4EC',
-  blueTint: '#E8EEF8',
-  blue: '#4A74C9',
-  purpleTint: '#F0EAF9',
-  purple: '#8A63D2',
-  red: '#E0524D',
-  mapBase: '#EBEDF0',
-  mapWater: '#D3E1F2',
-  mapPark: '#DDEBD8',
+  background: '#1A1D24',
+  card: '#232733',
+  ink: '#FFFFFF',
+  muted: '#B8BDC7',
+  line: '#2F3442',
+  soft: '#262B36',
+  dark: '#14161A',
+  darkSoft: '#2A2F3B',
+  /** Amber: the brand's primary colour, for actions and highlights. */
+  orange: '#FBBA00',
+  /** Coral: the brand's accent, for badges and alerts. */
+  orangeDeep: '#FF6B3D',
+  /** Text and icons placed on amber. */
+  onAccent: '#14161A',
+  tint: 'rgba(251, 186, 0, 0.12)',
+  amber: '#FBBA00',
+  amberTint: 'rgba(251, 186, 0, 0.14)',
+  green: '#34C77B',
+  greenTint: 'rgba(52, 199, 123, 0.15)',
+  blueTint: 'rgba(110, 155, 240, 0.15)',
+  blue: '#6E9BF0',
+  purpleTint: 'rgba(169, 139, 234, 0.16)',
+  purple: '#A98BEA',
+  red: '#FF5A4E',
+  mapBase: '#262B36',
+  mapWater: '#22324A',
+  mapPark: '#22352C',
 } as const;
 
-export const orangeGradient = ['#F08A3A', '#EC6A3C'] as const;
+/** The brand gradient, amber to coral, for the main call to action. */
+export const orangeGradient = ['#FBBA00', '#FF6B3D'] as const;
+
+/** Space Grotesk, the brand typeface. Loaded in App.tsx. */
+export { fontFamily as font } from '@ridefix/ui-tokens';

@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
-import { fontWeight, radius } from '@ridefix/ui-tokens';
+import { fontFamily, radius } from '@ridefix/ui-tokens';
 import { ui } from '../theme';
 
 /**
@@ -90,8 +90,8 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     backgroundColor: ui.mapPark,
   },
-  roadV: { position: 'absolute', top: 0, bottom: 0, width: 10, backgroundColor: '#FFFFFF' },
-  roadH: { position: 'absolute', left: 0, right: 0, height: 10, backgroundColor: '#FFFFFF' },
+  roadV: { position: 'absolute', top: 0, bottom: 0, width: 10, backgroundColor: '#343A48' },
+  roadH: { position: 'absolute', left: 0, right: 0, height: 10, backgroundColor: '#343A48' },
   pinArea: {
     position: 'absolute',
     top: 0,
@@ -108,7 +108,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     marginBottom: 6,
   },
-  tagText: { color: '#FFFFFF', fontSize: 12, fontWeight: fontWeight.medium },
+  tagText: { color: '#FFFFFF', fontSize: 12, fontFamily: fontFamily.medium },
   halo: {
     width: 64,
     height: 64,
@@ -176,5 +176,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
-  noteText: { color: ui.muted, fontSize: 11 },
+  noteText: { color: ui.muted, fontFamily: fontFamily.regular, fontSize: 11 },
 });

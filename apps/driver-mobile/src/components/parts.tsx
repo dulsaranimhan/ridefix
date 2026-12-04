@@ -1,20 +1,28 @@
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { fontSize, fontWeight, radius, spacing } from '@ridefix/ui-tokens';
+import { fontFamily, fontSize, radius, spacing } from '@ridefix/ui-tokens';
 import { useDriverData, type Vehicle, type VehicleKind } from '../lib/driver-data';
 import type { RequestStatus } from '../lib/request-api';
 import { ui } from '../theme';
 import { OutlineButton, PrimaryButton } from './PrimaryButton';
 import { ErrorText } from './Screen';
 
+/** The RideFix wordmark as on the website: the R-wrench mark, then RIDE in white and FIX in amber. */
 export function Logo({ size = 26 }: { size?: number }) {
   return (
-    <Text style={[styles.logo, { fontSize: size }]}>
-      Ride<Text style={{ color: ui.orange }}>Fix</Text>
-    </Text>
+    <View style={styles.logoRow}>
+      <Image
+        source={require('../../assets/logo-mark.png')}
+        style={{ width: size * 1.15, height: size * 1.15 }}
+        accessibilityIgnoresInvertColors
+      />
+      <Text style={[styles.logo, { fontSize: size }]}>
+        RIDE<Text style={{ color: ui.orange }}>FIX</Text>
+      </Text>
+    </View>
   );
 }
 
@@ -299,9 +307,17 @@ export function DriverTabBar({ state, descriptors, navigation }: BottomTabBarPro
             >
               <View style={[styles.tabIcon, isFocused && styles.tabIconActive]}>
                 {route.name === 'My Vehicles' ? (
-                  <MaterialCommunityIcons name="car-side" size={20} color="#FFFFFF" />
+                  <MaterialCommunityIcons
+                    name="car-side"
+                    size={20}
+                    color={isFocused ? ui.onAccent : '#FFFFFF'}
+                  />
                 ) : (
-                  <Feather name={TAB_ICONS[route.name] ?? 'circle'} size={18} color="#FFFFFF" />
+                  <Feather
+                    name={TAB_ICONS[route.name] ?? 'circle'}
+                    size={18}
+                    color={isFocused ? ui.onAccent : '#FFFFFF'}
+                  />
                 )}
                 {route.name === 'Notifications' && <Badge count={unreadCount} />}
               </View>
@@ -317,7 +333,8 @@ export function DriverTabBar({ state, descriptors, navigation }: BottomTabBarPro
 }
 
 const styles = StyleSheet.create({
-  logo: { color: ui.ink, fontWeight: fontWeight.bold },
+  logoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  logo: { color: ui.ink, fontFamily: fontFamily.bold, letterSpacing: -0.5 },
   badge: {
     position: 'absolute',
     top: -4,
@@ -330,7 +347,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: fontWeight.semibold },
+  badgeText: { color: '#FFFFFF', fontSize: 11, fontFamily: fontFamily.medium },
   bell: {
     width: 44,
     height: 44,
@@ -347,8 +364,8 @@ const styles = StyleSheet.create({
   iconTile: { alignItems: 'center', justifyContent: 'center' },
   avatar: { backgroundColor: ui.dark, alignItems: 'center', justifyContent: 'center' },
   rating: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  ratingValue: { color: ui.amber, fontSize: fontSize.caption + 1, fontWeight: fontWeight.medium },
-  ratingCount: { color: ui.muted, fontSize: fontSize.caption + 1 },
+  ratingValue: { color: ui.amber, fontSize: fontSize.caption + 1, fontFamily: fontFamily.medium },
+  ratingCount: { color: ui.muted, fontFamily: fontFamily.regular, fontSize: fontSize.caption + 1 },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -358,16 +375,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
-  pillText: { color: ui.ink, fontSize: fontSize.caption },
+  pillText: { color: ui.ink, fontFamily: fontFamily.regular, fontSize: fontSize.caption },
   chip: {
     backgroundColor: ui.soft,
     borderRadius: radius.pill,
     paddingHorizontal: 14,
     paddingVertical: 9,
   },
-  chipSelected: { backgroundColor: ui.dark },
-  chipText: { color: ui.ink, fontSize: fontSize.caption + 1 },
-  chipTextSelected: { color: '#FFFFFF', fontWeight: fontWeight.semibold },
+  chipSelected: { backgroundColor: ui.orange },
+  chipText: { color: ui.ink, fontFamily: fontFamily.regular, fontSize: fontSize.caption + 1 },
+  chipTextSelected: { color: ui.onAccent, fontFamily: fontFamily.medium },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   markOn: {
     width: 24,
@@ -377,9 +394,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  markOff: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: '#C9CCD2' },
+  markOff: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: '#4A5062' },
   statusPill: { borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
-  statusPillText: { fontSize: fontSize.caption, fontWeight: fontWeight.medium },
+  statusPillText: { fontSize: fontSize.caption, fontFamily: fontFamily.medium },
   vehicleIcon: {
     backgroundColor: ui.soft,
     borderRadius: radius.md,
@@ -394,9 +411,9 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.md,
   },
-  formTitle: { color: ui.ink, fontSize: fontSize.subtitle, fontWeight: fontWeight.bold },
+  formTitle: { color: ui.ink, fontSize: fontSize.subtitle, fontFamily: fontFamily.bold },
   field: { gap: spacing.xs },
-  fieldLabel: { color: ui.ink, fontSize: fontSize.caption + 1, fontWeight: fontWeight.medium },
+  fieldLabel: { color: ui.ink, fontSize: fontSize.caption + 1, fontFamily: fontFamily.medium },
   input: {
     borderWidth: 1,
     borderColor: ui.line,
@@ -404,6 +421,7 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     color: ui.ink,
     backgroundColor: ui.card,
+    fontFamily: fontFamily.regular,
     fontSize: fontSize.body,
   },
   multiline: { minHeight: 96, textAlignVertical: 'top' },
@@ -428,6 +446,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   tabIconActive: { backgroundColor: ui.orange },
-  tabLabel: { color: '#D8DAE0', fontSize: 11 },
-  tabLabelActive: { color: '#FFFFFF', fontWeight: fontWeight.bold },
+  tabLabel: { color: '#D8DAE0', fontFamily: fontFamily.regular, fontSize: 11 },
+  tabLabelActive: { color: ui.orange, fontFamily: fontFamily.bold },
 });

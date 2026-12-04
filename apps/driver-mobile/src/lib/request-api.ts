@@ -48,7 +48,30 @@ export interface Bid {
 }
 
 interface ApiErrorBody {
-  error?: { message?: string };
+  error?: { code?: string; message?: string };
+}
+
+/** An error response from the API. `status` lets callers tell a bad login from a network problem. */
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: string | undefined,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+let authToken: string | null = null;
+
+/** The signed-in user's token. Sent as `Authorization: Bearer` on every API call until cleared. */
+export function setAuthToken(token: string | null) {
+  authToken = token;
+}
+
+/** The current token, for connections that are not plain API calls (the tracking socket). */
+export function getAuthToken(): string | null {
+  return authToken;
 }
 
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -70,19 +93,35 @@ export async function requestApi<T>(path: string, init?: RequestInit): Promise<T
     response = await fetch(`${apiBaseUrl}${path}`, {
       ...init,
       signal: controller.signal,
-      headers: { 'Content-Type': 'application/json', ...init?.headers },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+        ...init?.headers,
+      },
     });
   } catch {
-    throw new Error(
-      `Cannot reach the RideFix API at ${apiBaseUrl}. Check that the backend is running and this device is on the same network.`,
-    );
+    if (__DEV__) console.warn(`RideFix API not reachable at ${apiBaseUrl}${path}`);
+    throw new Error('Can’t connect to RideFix. Check your internet connection and try again.');
   } finally {
     clearTimeout(timer);
   }
 
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as ApiErrorBody;
-    throw new Error(body.error?.message ?? `Request failed (${response.status})`);
+    throw new ApiError(
+      response.status,
+      body.error?.code,
+      body.error?.message ?? friendlyStatus(response.status),
+    );
   }
   return (await response.json()) as T;
+}
+
+/** A message a person can act on, for errors the API did not explain. */
+function friendlyStatus(status: number): string {
+  if (status === 401) return 'Your session has ended. Please sign in again.';
+  if (status === 403) return 'You don’t have access to this.';
+  if (status === 404) return 'We couldn’t find that. It may have been removed.';
+  if (status >= 500) return 'RideFix is having trouble right now. Please try again in a moment.';
+  return 'Something went wrong. Please try again.';
 }

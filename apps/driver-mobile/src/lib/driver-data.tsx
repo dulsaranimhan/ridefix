@@ -1,5 +1,4 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { User } from '@supabase/supabase-js';
 import {
   createContext,
   useCallback,
@@ -10,8 +9,9 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import * as auth from './auth-client';
+import type { AuthUser } from './auth-client';
 import { requestApi, type Bid, type RideRequest } from './request-api';
-import { supabase } from './supabase';
 
 export type VehicleKind = 'car' | 'suv' | 'motorbike' | 'van';
 
@@ -57,8 +57,12 @@ export interface NewRequest {
 }
 
 interface DriverData {
-  authConfigured: boolean;
-  user: User | null;
+  /** False until the saved session has been read from the device. */
+  authReady: boolean;
+  user: AuthUser | null;
+  signIn(input: { email: string; password: string }): Promise<void>;
+  signUp(input: { email: string; password: string; fullName: string }): Promise<void>;
+  signOut(): Promise<void>;
   displayName: string;
   requests: RideRequest[];
   activeRequest: RideRequest | null;
@@ -82,7 +86,8 @@ interface DriverData {
   markNotificationsRead(): void;
 }
 
-const DEMO_PLACE: Place = {
+/** The sample place a new request starts from, until the driver's own location is found. */
+export const DEMO_PLACE: Place = {
   address: 'Galle, Sri Lanka',
   latitude: 6.0535,
   longitude: 80.221,
@@ -98,7 +103,7 @@ function logStorageError(error: unknown) {
 const DriverDataContext = createContext<DriverData | null>(null);
 
 function buildNotifications(
-  user: User | null,
+  user: AuthUser | null,
   requests: RideRequest[],
   bids: Bid[],
 ): DriverNotification[] {
@@ -110,7 +115,7 @@ function buildNotifications(
       status: 'welcome',
       title: 'Welcome to RideFix!',
       body: 'Thank you for joining RideFix.',
-      at: user.created_at,
+      at: user.createdAt,
     });
   }
 
@@ -179,7 +184,8 @@ function buildNotifications(
 }
 
 export function DriverDataProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [authReady, setAuthReady] = useState(false);
   const [requests, setRequests] = useState<RideRequest[]>([]);
   const [bids, setBids] = useState<Bid[]>([]);
   const [refreshError, setRefreshError] = useState('');
@@ -195,14 +201,36 @@ export function DriverDataProvider({ children }: { children: ReactNode }) {
   const seenKey = `ridefix:notifications-seen:${storageOwner}`;
 
   useEffect(() => {
-    if (!supabase) return;
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
-    });
-    void supabase.auth.getSession().then(({ data: sessionData }) => {
-      setUser(sessionData.session?.user ?? null);
-    });
-    return () => data.subscription.unsubscribe();
+    let active = true;
+    void auth
+      .restoreSession()
+      .then(async (session) => {
+        if (!active) return;
+        setUser(session.user);
+        setAuthReady(true);
+        const checked = await session.refresh();
+        if (active) setUser(checked);
+      })
+      .catch((error: unknown) => {
+        logStorageError(error);
+        if (active) setAuthReady(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const signIn = useCallback<DriverData['signIn']>(async (input) => {
+    setUser(await auth.login(input));
+  }, []);
+
+  const signUp = useCallback<DriverData['signUp']>(async (input) => {
+    setUser(await auth.register(input));
+  }, []);
+
+  const signOut = useCallback(async () => {
+    await auth.logout();
+    setUser(null);
   }, []);
 
   useEffect(() => {
@@ -234,9 +262,7 @@ export function DriverDataProvider({ children }: { children: ReactNode }) {
       refreshing = true;
       const startedAtVersion = requestVersion.current;
       try {
-        const result = await requestApi<{ requests: RideRequest[] }>(
-          `/requests?driverId=${encodeURIComponent(userId)}`,
-        );
+        const result = await requestApi<{ requests: RideRequest[] }>('/requests');
         if (!active || startedAtVersion !== requestVersion.current) return;
         setRequests(result.requests);
         const latest = result.requests[0];
@@ -308,11 +334,10 @@ export function DriverDataProvider({ children }: { children: ReactNode }) {
   const createRequest = useCallback<DriverData['createRequest']>(
     async ({ serviceType, vehicleDescription, problemDescription, place: requestPlace }) => {
       if (!userId) throw new Error('Sign in from Profile before sending a request.');
-      // driverId is plain request data for now. The API does not verify it against a token yet.
+      // The driver is taken from the login token, so no driverId is sent.
       const result = await requestApi<{ request: RideRequest }>('/requests', {
         method: 'POST',
         body: JSON.stringify({
-          driverId: userId,
           serviceType,
           vehicleDescription,
           problemDescription,
@@ -343,7 +368,7 @@ export function DriverDataProvider({ children }: { children: ReactNode }) {
       if (!userId) throw new Error('Sign in from Profile before accepting an offer.');
       const result = await requestApi<{ bid: Bid }>(`/bids/${encodeURIComponent(bid.id)}/accept`, {
         method: 'POST',
-        body: JSON.stringify({ driverId: userId }),
+        body: JSON.stringify({}),
       });
       requestVersion.current += 1;
       const now = new Date().toISOString();
@@ -372,7 +397,7 @@ export function DriverDataProvider({ children }: { children: ReactNode }) {
       if (!userId) throw new Error('Sign in from Profile before declining an offer.');
       const result = await requestApi<{ bid: Bid }>(`/bids/${encodeURIComponent(bid.id)}/reject`, {
         method: 'POST',
-        body: JSON.stringify({ driverId: userId }),
+        body: JSON.stringify({}),
       });
       requestVersion.current += 1;
       setBids((current) => current.map((item) => (item.id === bid.id ? result.bid : item)));
@@ -401,9 +426,12 @@ export function DriverDataProvider({ children }: { children: ReactNode }) {
   }, [lastSeenAt, notifications, seenKey]);
 
   const value: DriverData = {
-    authConfigured: supabase !== null,
+    authReady,
     user,
-    displayName: user?.email?.split('@')[0] ?? 'there',
+    signIn,
+    signUp,
+    signOut,
+    displayName: user?.fullName ?? 'there',
     requests,
     activeRequest: requests.find((request) => ACTIVE_STATUSES.has(request.status)) ?? null,
     bids,

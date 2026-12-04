@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { fontSize, fontWeight, spacing } from '@ridefix/ui-tokens';
+import { fontFamily, fontSize, spacing } from '@ridefix/ui-tokens';
 import { Card, FlowScreen, Muted } from '../components/Screen';
 import { IconTile, StatusPill } from '../components/parts';
 import { formatDateTime, useDriverData } from '../lib/driver-data';
@@ -48,5 +48,5 @@ export function RequestHistory({
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
   text: { flex: 1, gap: 2 },
-  title: { color: ui.ink, fontSize: fontSize.body, fontWeight: fontWeight.semibold },
+  title: { color: ui.ink, fontSize: fontSize.body, fontFamily: fontFamily.medium },
 });

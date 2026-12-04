@@ -1,20 +1,29 @@
 import { Feather } from '@expo/vector-icons';
-import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { fontSize, fontWeight, radius, spacing } from '@ridefix/ui-tokens';
+import { useEffect, useState } from 'react';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { fontFamily, fontSize, radius, spacing } from '@ridefix/ui-tokens';
 import { OutlineButton, PrimaryButton } from '../../components/PrimaryButton';
-import { PrototypeMap } from '../../components/PrototypeMap';
+import { LiveMap } from '../../components/live-map/LiveMap';
+import { distanceKm, useProviderLocation } from '../../lib/provider-location';
 import { ErrorText, FlowScreen, Muted } from '../../components/Screen';
 import { ProviderAvatar, Rating } from '../../components/parts';
+import { RequestPhotos } from '../../components/RequestPhotos';
+import { StarPicker } from '../../components/StarPicker';
+import {
+  getReview,
+  submitReview,
+  useProviderRating,
+  useRequestPhotos,
+  type Review,
+} from '../../lib/extras-api';
 import { formatDateTime, formatTime } from '../../lib/driver-data';
 import { ui } from '../../theme';
 
-/** Name, price and ETA come from the accepted bid. Ratings need a provider profile owner. */
+/** Name, price and ETA come from the accepted bid; the rating from drivers' reviews. */
 export interface ProviderCardInfo {
+  providerId?: string | null;
   name: string;
   detail?: string;
-  rating?: number;
-  reviews?: number;
   etaMinutes?: number;
   priceLabel?: string;
 }
@@ -26,14 +35,20 @@ function ProviderCard({
   provider: ProviderCardInfo;
   children?: React.ReactNode;
 }) {
+  const rating = useProviderRating(provider.providerId);
   return (
     <View style={styles.card}>
       <View style={styles.providerRow}>
         <ProviderAvatar />
         <View style={styles.flex}>
           <Text style={styles.providerName}>{provider.name}</Text>
-          {provider.rating !== undefined && (
-            <Rating rating={provider.rating} reviews={`(${provider.reviews ?? 0} reviews)`} />
+          {rating?.average != null ? (
+            <Rating
+              rating={rating.average}
+              reviews={`(${rating.count} review${rating.count === 1 ? '' : 's'})`}
+            />
+          ) : (
+            rating && <Muted>New provider · no reviews yet</Muted>
           )}
           {!!provider.detail && <Muted>{provider.detail}</Muted>}
         </View>
@@ -128,7 +143,7 @@ export function FindingProviders({
         {steps.map((step) => (
           <View key={step.label} style={styles.stepRow}>
             <View style={step.done ? styles.dotDone : styles.dotOpen}>
-              {step.done && <Feather name="check" size={13} color="#FFFFFF" />}
+              {step.done && <Feather name="check" size={13} color={ui.onAccent} />}
             </View>
             <Text style={step.done ? styles.stepText : styles.stepWaiting}>{step.label}</Text>
           </View>
@@ -148,12 +163,6 @@ export function ProviderConfirmed({
   onBack: () => void;
   onTrack: () => void;
 }) {
-  const [notice, setNotice] = useState('');
-  const actions = [
-    { icon: 'phone', label: 'Call' },
-    { icon: 'message-circle', label: 'Message' },
-    { icon: 'user', label: 'View Profile' },
-  ] as const;
   return (
     <FlowScreen
       onBack={onBack}
@@ -166,22 +175,7 @@ export function ProviderConfirmed({
         </Text>
         <Muted>{provider.name} has accepted your request.</Muted>
       </View>
-      <ProviderCard provider={provider}>
-        <View style={styles.actions}>
-          {actions.map((action) => (
-            <Text
-              key={action.label}
-              accessibilityRole="button"
-              onPress={() => setNotice(`${action.label} is not connected yet.`)}
-              style={styles.action}
-            >
-              <Feather name={action.icon} size={18} color={ui.orange} />
-              {`\n${action.label}`}
-            </Text>
-          ))}
-        </View>
-        {!!notice && <Muted>{notice}</Muted>}
-      </ProviderCard>
+      <ProviderCard provider={provider} />
       <View style={[styles.card, styles.providerRow]}>
         <View style={styles.softIcon}>
           <Feather name="navigation" size={18} color={ui.orange} />
@@ -201,15 +195,23 @@ export type TrackStatus = (typeof TRACK_STEPS)[number];
 export function LiveTracking({
   provider,
   status,
+  requestId,
+  providerId,
+  driverLocation,
   onBack,
   footer,
 }: {
   provider: ProviderCardInfo;
   status: TrackStatus;
+  requestId: string;
+  providerId: string | null;
+  driverLocation: { lat: number; lng: number };
   onBack: () => void;
   footer?: React.ReactNode;
 }) {
   const current = TRACK_STEPS.indexOf(status);
+  const live = useProviderLocation(requestId, providerId);
+  const away = live.location ? distanceKm(live.location, driverLocation) : null;
   return (
     <FlowScreen
       title="Live Tracking"
@@ -217,12 +219,13 @@ export function LiveTracking({
       onBack={onBack}
       footer={footer}
     >
-      <PrototypeMap
-        height={300}
-        mode="route"
-        note="Prototype map · mock tracking"
-        label={provider.etaMinutes !== undefined ? `${provider.etaMinutes} min ETA` : undefined}
-      />
+      <LiveMap height={300} driver={driverLocation} provider={live.location} />
+      <Muted>
+        {live.location && away !== null
+          ? `Provider is about ${away.toFixed(1)} km away · updated ${formatTime(live.location.at.toISOString())}`
+          : 'Waiting for the provider’s location…'}
+      </Muted>
+      {!!live.error && <Muted>{live.error}</Muted>}
       <ProviderCard provider={provider} />
       <View style={styles.track}>
         {TRACK_STEPS.map((step, index) => (
@@ -239,16 +242,19 @@ export function LiveTracking({
 }
 
 export function ServiceInProgress({
+  requestId,
   provider,
   updatedAt,
   onBack,
   footer,
 }: {
+  requestId: string;
   provider: ProviderCardInfo;
   updatedAt?: string;
   onBack: () => void;
   footer?: React.ReactNode;
 }) {
+  const photos = useRequestPhotos(requestId);
   return (
     <FlowScreen
       title="Service In Progress"
@@ -256,12 +262,16 @@ export function ServiceInProgress({
       onBack={onBack}
       footer={footer}
     >
-      <View style={styles.photo}>
-        <Feather name="tool" size={54} color={ui.darkSoft} />
-        <View style={styles.photoTag}>
-          <Text style={styles.photoTagText}>Photo placeholder</Text>
+      {photos.length > 0 ? (
+        <View style={styles.card}>
+          <Text style={styles.providerName}>Your photos</Text>
+          <RequestPhotos requestId={requestId} photos={photos} />
         </View>
-      </View>
+      ) : (
+        <View style={styles.photo}>
+          <Feather name="tool" size={54} color={ui.darkSoft} />
+        </View>
+      )}
       <ProviderCard provider={provider} />
       <View style={styles.card}>
         <TimelineRow label="Provider on the way" state="done" />
@@ -307,32 +317,54 @@ function TimelineRow({
 }
 
 export function ServiceCompleted({
+  requestId,
+  providerName,
   priceLabel,
   completedAt,
   onDone,
 }: {
+  requestId: string;
+  providerName?: string;
   priceLabel?: string;
   completedAt: string;
   onDone: () => void;
 }) {
-  const [notice, setNotice] = useState('');
+  const [reviewing, setReviewing] = useState(false);
+  const [review, setReview] = useState<Review | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getReview(requestId)
+      .then((result) => active && setReview(result))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [requestId]);
+
+  if (reviewing) {
+    return (
+      <RateProvider
+        requestId={requestId}
+        providerName={providerName}
+        onBack={() => setReviewing(false)}
+        onDone={(saved) => {
+          setReview(saved);
+          setReviewing(false);
+        }}
+      />
+    );
+  }
+
   return (
     <FlowScreen
       onBack={onDone}
       footer={
-        <>
-          {!!notice && <Muted>{notice}</Muted>}
-          <OutlineButton
-            title="Payment & Receipt"
-            onPress={() =>
-              setNotice('Receipts are not connected yet. Please pay the provider in cash.')
-            }
-          />
-          <PrimaryButton
-            title="Rate & Review"
-            onPress={() => setNotice('Ratings and reviews are not connected yet.')}
-          />
-        </>
+        review ? (
+          <OutlineButton title="Back to Home" onPress={onDone} />
+        ) : (
+          <PrimaryButton title="Rate & Review" onPress={() => setReviewing(true)} />
+        )
       }
     >
       <View style={styles.centerBlock}>
@@ -342,23 +374,99 @@ export function ServiceCompleted({
         </Text>
         <Muted>Your vehicle is ready to go!</Muted>
       </View>
+      {review && (
+        <View style={[styles.card, styles.reviewDone]}>
+          <Text style={styles.providerName}>Your review</Text>
+          <StarPicker value={review.rating} size={24} />
+          {!!review.comment && <Muted>“{review.comment}”</Muted>}
+        </View>
+      )}
       <View style={styles.card}>
         <DetailRow label="Final Amount" value={priceLabel ?? 'Agree with your provider'} />
         <DetailRow label="Payment Method" value="Cash" />
         <View style={styles.detailRow}>
           <Text style={styles.detailLabel}>Payment Status</Text>
           <View style={styles.pending}>
-            <Text style={styles.pendingText}>Pending confirmation</Text>
+            <Text style={styles.pendingText}>Pay in cash</Text>
           </View>
         </View>
         <DetailRow label="Date & Time" value={formatDateTime(completedAt)} last />
       </View>
       <View style={styles.centerNote}>
-        <Muted>Online payment is not connected. Please pay the provider directly.</Muted>
+        <Muted>Pay the provider in cash. This screen is your receipt.</Muted>
       </View>
     </FlowScreen>
   );
 }
+
+function RateProvider({
+  requestId,
+  providerName,
+  onBack,
+  onDone,
+}: {
+  requestId: string;
+  providerName?: string;
+  onBack: () => void;
+  onDone: (review: Review) => void;
+}) {
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  async function save() {
+    if (rating === 0) {
+      setError('Tap a star to rate the service.');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      onDone(await submitReview(requestId, rating, comment));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not save your review.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <FlowScreen
+      title="Rate & Review"
+      subtitle={`How was the service${providerName ? ` from ${providerName}` : ''}?`}
+      onBack={onBack}
+      footer={
+        <PrimaryButton
+          title={saving ? 'Saving…' : 'Submit Review'}
+          disabled={saving}
+          onPress={() => void save()}
+        />
+      }
+    >
+      <View style={[styles.card, styles.reviewDone]}>
+        <StarPicker value={rating} onChange={setRating} />
+        <Muted>{RATING_WORDS[rating]}</Muted>
+      </View>
+      <View style={styles.card}>
+        <Text style={styles.providerName}>Comment (optional)</Text>
+        <TextInput
+          accessibilityLabel="Review comment"
+          multiline
+          maxLength={500}
+          placeholder="What went well? What could be better?"
+          placeholderTextColor={ui.muted}
+          style={styles.commentInput}
+          value={comment}
+          onChangeText={setComment}
+        />
+      </View>
+      {!!error && <ErrorText>{error}</ErrorText>}
+    </FlowScreen>
+  );
+}
+
+const RATING_WORDS = ['Tap a star', 'Poor', 'Fair', 'Good', 'Very good', 'Excellent'];
 
 export function DetailRow({
   label,
@@ -379,7 +487,7 @@ export function DetailRow({
 
 const styles = StyleSheet.create({
   flex: { flex: 1, gap: 3 },
-  flexText: { flex: 1, color: ui.muted, fontSize: fontSize.body },
+  flexText: { flex: 1, color: ui.muted, fontFamily: fontFamily.regular, fontSize: fontSize.body },
   card: {
     backgroundColor: ui.card,
     borderWidth: 1,
@@ -389,7 +497,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   providerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  providerName: { color: ui.ink, fontSize: fontSize.body + 1, fontWeight: fontWeight.semibold },
+  providerName: { color: ui.ink, fontSize: fontSize.body + 1, fontFamily: fontFamily.medium },
   successOuter: {
     width: 104,
     height: 104,
@@ -407,16 +515,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   centerBlock: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.md },
-  centerTitle: { color: ui.ink, fontSize: 26, fontWeight: fontWeight.bold, marginTop: spacing.sm },
+  centerTitle: { color: ui.ink, fontSize: 26, fontFamily: fontFamily.bold, marginTop: spacing.sm },
   centerNote: { alignItems: 'center' },
   radar: { alignItems: 'center', paddingVertical: spacing.lg },
   ringOuter: {
     width: 280,
     height: 280,
     borderRadius: 140,
-    backgroundColor: '#FDF6F1',
+    backgroundColor: 'rgba(251, 186, 0, 0.06)',
     borderWidth: 1,
-    borderColor: '#F7DDCF',
+    borderColor: 'rgba(251, 186, 0, 0.18)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -424,7 +532,7 @@ const styles = StyleSheet.create({
     width: 200,
     height: 200,
     borderRadius: 100,
-    backgroundColor: '#FBEBE2',
+    backgroundColor: 'rgba(251, 186, 0, 0.1)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -432,7 +540,7 @@ const styles = StyleSheet.create({
     width: 130,
     height: 130,
     borderRadius: 65,
-    backgroundColor: '#F7DCCD',
+    backgroundColor: 'rgba(251, 186, 0, 0.16)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -454,21 +562,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dotOpen: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: '#C9CCD2' },
-  stepText: { color: ui.ink, fontSize: fontSize.body },
-  stepWaiting: { color: ui.muted, fontSize: fontSize.body },
-  actions: { flexDirection: 'row', gap: spacing.sm },
-  action: {
-    flex: 1,
-    textAlign: 'center',
-    borderWidth: 1,
-    borderColor: ui.line,
-    borderRadius: radius.md,
-    paddingVertical: spacing.md,
-    color: ui.ink,
-    fontSize: fontSize.caption,
-    lineHeight: 22,
-  },
+  dotOpen: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: '#4A5062' },
+  stepText: { color: ui.ink, fontFamily: fontFamily.regular, fontSize: fontSize.body },
+  stepWaiting: { color: ui.muted, fontFamily: fontFamily.regular, fontSize: fontSize.body },
   softIcon: {
     width: 44,
     height: 44,
@@ -484,12 +580,12 @@ const styles = StyleSheet.create({
     height: 22,
     borderRadius: 11,
     borderWidth: 1.5,
-    borderColor: '#C9CCD2',
+    borderColor: '#4A5062',
     backgroundColor: ui.card,
   },
   trackDotOn: { backgroundColor: ui.orange, borderColor: ui.orange },
-  trackLabel: { color: ui.muted, fontSize: fontSize.caption },
-  trackLabelOn: { color: ui.ink, fontWeight: fontWeight.semibold },
+  trackLabel: { color: ui.muted, fontFamily: fontFamily.regular, fontSize: fontSize.caption },
+  trackLabelOn: { color: ui.ink, fontFamily: fontFamily.medium },
   photo: {
     height: 190,
     borderRadius: radius.lg + 2,
@@ -497,16 +593,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  photoTag: {
-    position: 'absolute',
-    left: spacing.md,
-    bottom: spacing.md,
-    backgroundColor: '#FFFFFF',
-    borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+  reviewDone: { alignItems: 'center' },
+  commentInput: {
+    minHeight: 96,
+    borderWidth: 1,
+    borderColor: ui.line,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    color: ui.ink,
+    fontFamily: fontFamily.regular,
+    fontSize: fontSize.body,
+    textAlignVertical: 'top',
   },
-  photoTagText: { color: ui.muted, fontSize: 11 },
   timeline: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -530,7 +628,7 @@ const styles = StyleSheet.create({
     borderWidth: 4,
     borderColor: ui.tint,
   },
-  timelineStrong: { color: ui.ink, fontWeight: fontWeight.semibold },
+  timelineStrong: { color: ui.ink, fontFamily: fontFamily.medium },
   detailRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -539,11 +637,11 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm,
   },
   detailLine: { borderBottomWidth: 1, borderBottomColor: ui.line },
-  detailLabel: { color: ui.muted, fontSize: fontSize.body - 1 },
+  detailLabel: { color: ui.muted, fontFamily: fontFamily.regular, fontSize: fontSize.body - 1 },
   detailValue: {
     color: ui.ink,
     fontSize: fontSize.body - 1,
-    fontWeight: fontWeight.semibold,
+    fontFamily: fontFamily.medium,
     flexShrink: 1,
     textAlign: 'right',
   },
@@ -553,5 +651,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
-  pendingText: { color: '#8A5A12', fontSize: fontSize.caption, fontWeight: fontWeight.medium },
+  pendingText: { color: '#8A5A12', fontSize: fontSize.caption, fontFamily: fontFamily.medium },
 });

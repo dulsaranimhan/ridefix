@@ -1,4 +1,9 @@
-import { createServiceApp, HttpError } from '@ridefix/service-kit';
+import {
+  actingUserId,
+  createServiceApp,
+  currentUser,
+  HttpError,
+} from '@ridefix/service-kit';
 import type { Request, Response } from 'express';
 import { pool } from './db';
 import { bookRequest, getRequest, type RequestSummary } from './request-client';
@@ -55,15 +60,18 @@ async function closeExpiredBids() {
   );
 }
 
-async function requireRequest(id: string): Promise<RequestSummary> {
-  const found = await getRequest(id);
+async function requireRequest(id: string, authorization?: string): Promise<RequestSummary> {
+  const found = await getRequest(id, authorization);
   if (!found) throw new HttpError(404, 'request_not_found', 'Request not found');
   return found;
 }
 
-/** Driver ID is unverified request data until JWT verification exists. See the OpenAPI contract. */
-async function requireDriversOpenRequest(requestId: string, driverId: string) {
-  const found = await requireRequest(requestId);
+async function requireDriversOpenRequest(
+  requestId: string,
+  driverId: string,
+  authorization?: string,
+) {
+  const found = await requireRequest(requestId, authorization);
   if (found.driverId !== driverId) {
     throw new HttpError(403, 'not_request_owner', 'This request belongs to another driver');
   }
@@ -74,10 +82,19 @@ async function requireDriversOpenRequest(requestId: string, driverId: string) {
 
 export function buildApp() {
   return createServiceApp({ name: SERVICE_NAME }, (app) => {
+    // Every /bids route needs a signed-in user (or AUTH_TRANSITION=true, see service-kit).
+    app.use('/bids', currentUser);
+
     app.post('/bids', async (req: Request, res: Response) => {
       const body = (req.body ?? {}) as Record<string, unknown>;
       const requestId = requireUuid(body.requestId, 'invalid_request_id', 'requestId');
-      const providerId = requireUuid(body.providerId, 'invalid_provider_id', 'providerId');
+      const providerId = actingUserId(
+        req,
+        'provider',
+        body.providerId,
+        'providerId',
+        'invalid_provider_id',
+      );
       const priceLkr = requireIntegerInRange(
         body.priceLkr,
         MAX_PRICE_LKR,
@@ -117,7 +134,7 @@ export function buildApp() {
         throw new HttpError(400, 'invalid_note', 'note must be at most 500 characters');
       }
 
-      const target = await requireRequest(requestId);
+      const target = await requireRequest(requestId, req.header('authorization'));
       if (target.status !== OPEN_REQUEST_STATUS) {
         throw new HttpError(409, 'request_not_open', 'This request is no longer open for bids');
       }
@@ -165,7 +182,12 @@ export function buildApp() {
         conditions.push(`request_id = $${values.length}`);
       }
       if (providerId !== undefined) {
-        values.push(requireUuid(providerId, 'invalid_provider_id', 'providerId'));
+        const id = requireUuid(providerId, 'invalid_provider_id', 'providerId');
+        // A provider may list only their own bids by provider.
+        if (req.user?.role === 'provider' && id !== req.user.id) {
+          throw new HttpError(403, 'user_mismatch', 'providerId does not match the signed-in user');
+        }
+        values.push(id);
         conditions.push(`provider_id = $${values.length}`);
       }
       if (status !== undefined) {
@@ -205,7 +227,8 @@ export function buildApp() {
     // Payment is a placeholder for now, so accepting a bid books the request straight away.
     app.post('/bids/:id/accept', async (req: Request, res: Response) => {
       const id = requireUuid(req.params.id, 'invalid_bid_id', 'bid ID');
-      const driverId = requireUuid(req.body?.driverId, 'invalid_driver_id', 'driverId');
+      const driverId = actingUserId(req, 'driver', req.body?.driverId, 'driverId', 'invalid_driver_id');
+      const authorization = req.header('authorization');
 
       const client = await pool.connect();
       try {
@@ -227,8 +250,8 @@ export function buildApp() {
         }
         if (bid.isExpired) throw new HttpError(409, 'bid_expired', 'This bid has expired');
 
-        await requireDriversOpenRequest(bid.requestId, driverId);
-        if (!(await bookRequest(bid.requestId, bid.providerId))) {
+        await requireDriversOpenRequest(bid.requestId, driverId, authorization);
+        if (!(await bookRequest(bid.requestId, bid.providerId, authorization))) {
           throw new HttpError(409, 'request_not_open', 'This request is no longer open for bids');
         }
 
@@ -255,14 +278,18 @@ export function buildApp() {
 
     app.post('/bids/:id/reject', async (req: Request, res: Response) => {
       const id = requireUuid(req.params.id, 'invalid_bid_id', 'bid ID');
-      const driverId = requireUuid(req.body?.driverId, 'invalid_driver_id', 'driverId');
+      const driverId = actingUserId(req, 'driver', req.body?.driverId, 'driverId', 'invalid_driver_id');
 
       const existing = await pool.query(
         'SELECT request_id AS "requestId" FROM bids WHERE id = $1',
         [id],
       );
       if (existing.rows.length === 0) throw new HttpError(404, 'bid_not_found', 'Bid not found');
-      await requireDriversOpenRequest(existing.rows[0].requestId, driverId);
+      await requireDriversOpenRequest(
+        existing.rows[0].requestId,
+        driverId,
+        req.header('authorization'),
+      );
 
       const result = await pool.query(
         `UPDATE bids SET status = 'Rejected', updated_at = NOW()
@@ -278,7 +305,13 @@ export function buildApp() {
 
     app.post('/bids/:id/withdraw', async (req: Request, res: Response) => {
       const id = requireUuid(req.params.id, 'invalid_bid_id', 'bid ID');
-      const providerId = requireUuid(req.body?.providerId, 'invalid_provider_id', 'providerId');
+      const providerId = actingUserId(
+        req,
+        'provider',
+        req.body?.providerId,
+        'providerId',
+        'invalid_provider_id',
+      );
 
       const result = await pool.query(
         `UPDATE bids SET status = 'Withdrawn', updated_at = NOW()

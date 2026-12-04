@@ -1,19 +1,29 @@
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { fontSize, fontWeight, radius, spacing } from '@ridefix/ui-tokens';
+import { fontFamily, fontSize, radius, spacing } from '@ridefix/ui-tokens';
 import { OutlineButton, PrimaryButton } from '../components/PrimaryButton';
 import { Card, ErrorText, Muted } from '../components/Screen';
 import { TextField } from '../components/parts';
 import { useDriverData } from '../lib/driver-data';
-import { supabase } from '../lib/supabase';
 import { ui } from '../theme';
 import { RequestHistory } from './RequestHistory';
 
+const MIN_PASSWORD_LENGTH = 8;
+
 function SignInCard() {
-  const { authConfigured } = useDriverData();
+  const { signIn, signUp } = useDriverData();
+  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSignUp, setIsSignUp] = useState(false);
@@ -22,35 +32,38 @@ function SignInCard() {
   const [isError, setIsError] = useState(false);
 
   async function submitAuth() {
-    if (!supabase) return;
     setBusy(true);
     setMessage('');
-    const result = isSignUp
-      ? await supabase.auth.signUp({ email: email.trim(), password })
-      : await supabase.auth.signInWithPassword({ email: email.trim(), password });
-    setBusy(false);
-    setIsError(!!result.error);
-    if (result.error) {
-      setMessage(result.error.message);
-    } else if (isSignUp && !result.data.session) {
-      setMessage('Check your email to confirm your account, then sign in.');
-    } else {
+    try {
+      if (isSignUp) {
+        await signUp({ email: email.trim(), password, fullName: fullName.trim() });
+      } else {
+        await signIn({ email: email.trim(), password });
+      }
       setPassword('');
+    } catch (error) {
+      setIsError(true);
+      setMessage(error instanceof Error ? error.message : 'Could not sign in.');
+    } finally {
+      setBusy(false);
     }
   }
 
-  if (!authConfigured) {
-    return (
-      <Card>
-        <Muted>
-          Sign-in is not configured yet. You can keep browsing the app without an account.
-        </Muted>
-      </Card>
-    );
-  }
+  const canSubmit =
+    !!email.trim() &&
+    password.length >= (isSignUp ? MIN_PASSWORD_LENGTH : 1) &&
+    (!isSignUp || !!fullName.trim());
 
   return (
     <Card style={styles.authCard}>
+      {isSignUp && (
+        <TextField
+          label="Full name"
+          onChangeText={setFullName}
+          placeholder="Kasun Perera"
+          value={fullName}
+        />
+      )}
       <TextField
         label="Email"
         autoCapitalize="none"
@@ -63,14 +76,14 @@ function SignInCard() {
         label="Password"
         autoCapitalize="none"
         onChangeText={setPassword}
-        placeholder="At least 6 characters"
+        placeholder={isSignUp ? `At least ${MIN_PASSWORD_LENGTH} characters` : 'Your password'}
         secureTextEntry
         value={password}
       />
       <PrimaryButton
         title={busy ? 'Please wait…' : isSignUp ? 'Create account' : 'Sign in'}
         onPress={() => void submitAuth()}
-        disabled={busy || !email.trim() || password.length < 6}
+        disabled={busy || !canSubmit}
       />
       {busy && <ActivityIndicator color={ui.orange} />}
       <Text
@@ -90,7 +103,7 @@ function SignInCard() {
 
 export function ProfileScreen() {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
-  const { user, displayName, vehicles, requests } = useDriverData();
+  const { user, displayName, vehicles, requests, signOut: endSession } = useDriverData();
   const [history, setHistory] = useState<'requests' | 'bookings' | null>(null);
   const [notice, setNotice] = useState('');
 
@@ -105,9 +118,12 @@ export function ProfileScreen() {
   }
 
   async function signOut() {
-    if (!supabase) return;
-    const { error } = await supabase.auth.signOut();
-    setNotice(error?.message ?? '');
+    try {
+      await endSession();
+      setNotice('');
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Could not sign out.');
+    }
   }
 
   const bookings = requests.filter((request) => request.providerId).length;
@@ -133,34 +149,43 @@ export function ProfileScreen() {
     {
       icon: 'credit-card-outline',
       title: 'Payment History',
-      detail: 'View receipts',
-      onPress: () => setNotice('Payment history is not connected yet. Payment is cash for now.'),
+      detail: 'Cash payments',
+      onPress: () => setHistory('bookings'),
     },
   ] as const;
   const rows = [
     {
       icon: 'user',
       title: 'Personal Details',
-      detail: 'Name, email, phone',
-      notice: 'Editing personal details is not connected yet.',
+      detail: 'Name and email',
+      onPress: () =>
+        setNotice(
+          `${displayName}\n${user?.email ?? ''}${
+            user?.createdAt ? `\nMember since ${new Date(user.createdAt).toLocaleDateString()}` : ''
+          }`,
+        ),
     },
     {
       icon: 'settings',
       title: 'Settings',
-      detail: 'Notifications, privacy',
-      notice: 'Settings are not connected yet.',
+      detail: 'Location, camera and photo access',
+      onPress: () => void Linking.openSettings(),
     },
     {
       icon: 'help-circle',
       title: 'Help & Support',
-      detail: 'FAQs, contact us',
-      notice: 'Help & Support is not connected yet.',
+      detail: 'How RideFix works',
+      onPress: () =>
+        setNotice(
+          'Send a request from Home with your location and the problem. Nearby providers send you a price and arrival time. Pick one, follow them live on the map, and pay them in cash when the job is done.',
+        ),
     },
     {
       icon: 'info',
       title: 'About RideFix',
       detail: 'Version 1.0.0',
-      notice: 'RideFix connects drivers with nearby roadside and garage providers.',
+      onPress: () =>
+        setNotice('RideFix connects drivers with nearby roadside and garage providers.'),
     },
   ] as const;
 
@@ -180,12 +205,11 @@ export function ProfileScreen() {
               <View style={styles.heroText}>
                 <Text style={styles.name}>{user ? displayName : 'Welcome to RideFix'}</Text>
                 <Text style={styles.heroDetail}>{user?.email ?? 'Sign in to send requests'}</Text>
-                {!!user?.phone && <Text style={styles.heroDetail}>{user.phone}</Text>}
               </View>
             </View>
             {user && (
               <View style={styles.member}>
-                <MaterialCommunityIcons name="crown-outline" size={24} color="#E9B44C" />
+                <MaterialCommunityIcons name="crown-outline" size={24} color="#FBBA00" />
                 <View style={styles.heroText}>
                   <Text style={styles.memberTitle}>RideFix Member</Text>
                   <Text style={styles.memberBody}>Thanks for being part of RideFix.</Text>
@@ -225,7 +249,7 @@ export function ProfileScreen() {
                   <Pressable
                     key={item.title}
                     accessibilityRole="button"
-                    onPress={() => setNotice(item.notice)}
+                    onPress={item.onPress}
                     style={[styles.listRow, index > 0 && styles.listRowLine]}
                   >
                     <Feather name={item.icon} size={20} color={ui.ink} />
@@ -266,10 +290,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { color: '#FFFFFF', fontSize: 32, fontWeight: fontWeight.bold },
+  avatarText: { color: '#FFFFFF', fontSize: 32, fontFamily: fontFamily.bold },
   heroText: { flex: 1, gap: 2 },
-  name: { color: '#FFFFFF', fontSize: fontSize.title - 2, fontWeight: fontWeight.semibold },
-  heroDetail: { color: '#D8DAE0', fontSize: fontSize.body - 1 },
+  name: { color: '#FFFFFF', fontSize: fontSize.title - 2, fontFamily: fontFamily.medium },
+  heroDetail: { color: '#D8DAE0', fontFamily: fontFamily.regular, fontSize: fontSize.body - 1 },
   member: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -280,10 +304,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     padding: spacing.md,
   },
-  memberTitle: { color: '#E9B44C', fontSize: fontSize.body, fontWeight: fontWeight.semibold },
-  memberBody: { color: '#D8DAE0', fontSize: fontSize.caption },
+  memberTitle: { color: '#FBBA00', fontSize: fontSize.body, fontFamily: fontFamily.medium },
+  memberBody: { color: '#D8DAE0', fontFamily: fontFamily.regular, fontSize: fontSize.caption },
   body: { padding: spacing.lg + 4, gap: spacing.lg },
-  section: { color: ui.ink, fontSize: fontSize.body, fontWeight: fontWeight.semibold },
+  section: { color: ui.ink, fontSize: fontSize.body, fontFamily: fontFamily.medium },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   quick: {
     flexBasis: '47%',
@@ -305,8 +329,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  quickTitle: { color: ui.ink, fontSize: fontSize.body - 1, fontWeight: fontWeight.medium },
-  quickDetail: { color: ui.muted, fontSize: fontSize.caption },
+  quickTitle: { color: ui.ink, fontSize: fontSize.body - 1, fontFamily: fontFamily.medium },
+  quickDetail: { color: ui.muted, fontFamily: fontFamily.regular, fontSize: fontSize.caption },
   list: {
     backgroundColor: ui.card,
     borderWidth: 1,

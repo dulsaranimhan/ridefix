@@ -1,10 +1,12 @@
 import { Feather } from '@expo/vector-icons';
 import * as Location from 'expo-location';
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { fontSize, fontWeight, radius, spacing } from '@ridefix/ui-tokens';
+import { useCallback, useEffect, useState } from 'react';
+import * as ImagePicker from 'expo-image-picker';
+import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { fontFamily, fontSize, radius, spacing } from '@ridefix/ui-tokens';
 import { OutlineButton, PrimaryButton } from '../../components/PrimaryButton';
 import { PrototypeMap } from '../../components/PrototypeMap';
+import { LiveMap } from '../../components/live-map/LiveMap';
 import { ErrorText, FlowScreen, Muted } from '../../components/Screen';
 import {
   BellButton,
@@ -16,7 +18,8 @@ import {
   VehicleForm,
   VehicleIcon,
 } from '../../components/parts';
-import { useDriverData, type Place, type Vehicle } from '../../lib/driver-data';
+import { findPlace, placeNameAt } from '../../lib/place-name';
+import { DEMO_PLACE, useDriverData, type Place, type Vehicle } from '../../lib/driver-data';
 import { ui } from '../../theme';
 
 export const SERVICES = [
@@ -48,7 +51,16 @@ export interface RequestDraft {
   problem: string;
   notes: string;
   place: Place;
+  /** Photos picked on this phone, uploaded after the request is created. */
+  photos: DraftPhoto[];
 }
+
+export interface DraftPhoto {
+  uri: string;
+  mimeType: string;
+}
+
+export const MAX_PHOTOS = 3;
 
 export function describeProblem(draft: RequestDraft) {
   const notes = draft.notes.trim();
@@ -189,26 +201,28 @@ export function ProblemStep({ draft, update, onBack, onNext }: StepProps) {
         value={draft.notes}
         onChangeText={(notes) => update({ notes })}
       />
+      <PhotoPicker photos={draft.photos} onChange={(photos) => update({ photos })} />
     </FlowScreen>
   );
 }
 
 export function LocationStep({ draft, update, onBack, onNext }: StepProps) {
   const { setPlace } = useDriverData();
-  const [editing, setEditing] = useState(false);
   const [locating, setLocating] = useState(false);
-  const [latitude, setLatitude] = useState(String(draft.place.latitude));
-  const [longitude, setLongitude] = useState(String(draft.place.longitude));
+  const [checking, setChecking] = useState(false);
+  // The address the saved coordinates belong to. Typing a new address clears the match.
+  const [resolvedAddress, setResolvedAddress] = useState(
+    draft.place.address === DEMO_PLACE.address ? '' : draft.place.address,
+  );
   const [error, setError] = useState('');
 
   function applyPlace(place: Place) {
     update({ place });
     setPlace(place);
-    setLatitude(String(place.latitude));
-    setLongitude(String(place.longitude));
+    setResolvedAddress(place.address);
   }
 
-  async function useCurrentLocation() {
+  const useCurrentLocation = useCallback(async () => {
     setLocating(true);
     setError('');
     try {
@@ -218,52 +232,68 @@ export function LocationStep({ draft, update, onBack, onNext }: StepProps) {
         return;
       }
       const position = await Location.getCurrentPositionAsync({});
-      const { latitude: lat, longitude: lng } = position.coords;
-      let address = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-      try {
-        const [match] = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });
-        const named = [match?.street, match?.city, match?.country].filter(Boolean).join(', ');
-        if (named) address = named;
-      } catch {
-        // Street names are not available on every platform. Coordinates still work.
-      }
-      applyPlace({ address, latitude: lat, longitude: lng });
+      const { latitude, longitude } = position.coords;
+      const address = await placeNameAt(latitude, longitude);
+      applyPlace({ address: address || 'Your current location', latitude, longitude });
     } catch {
       setError('Could not get your location. Type your location instead.');
     } finally {
       setLocating(false);
     }
-  }
+    // applyPlace only uses setters, so it is safe to leave out.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  function goNext() {
-    const lat = Number(latitude);
-    const lng = Number(longitude);
-    if (!draft.place.address.trim()) {
+  // Start from where the driver is, not the sample place.
+  useEffect(() => {
+    if (draft.place.address === DEMO_PLACE.address) void useCurrentLocation();
+    // Only when the step opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function goNext() {
+    const address = draft.place.address === DEMO_PLACE.address ? '' : draft.place.address.trim();
+    if (!address) {
       setError('Enter your location.');
       return;
     }
-    if (
-      !latitude.trim() ||
-      !longitude.trim() ||
-      !Number.isFinite(lat) ||
-      !Number.isFinite(lng) ||
-      Math.abs(lat) > 90 ||
-      Math.abs(lng) > 180
-    ) {
-      setError('Enter valid map coordinates.');
-      setEditing(true);
+    if (address === resolvedAddress) {
+      onNext();
       return;
     }
-    applyPlace({ address: draft.place.address.trim(), latitude: lat, longitude: lng });
-    onNext();
+    // A typed address: find it on the map so providers nearby can be matched.
+    setChecking(true);
+    setError('');
+    try {
+      const found = await findPlace(address);
+      if (!found) {
+        setError('Could not find that place. Add a town name, or use your current location.');
+        return;
+      }
+      applyPlace({ address, latitude: found.latitude, longitude: found.longitude });
+      onNext();
+    } catch {
+      setError('Could not find that place. Add a town name, or use your current location.');
+    } finally {
+      setChecking(false);
+    }
   }
+
+  const located = !!resolvedAddress && draft.place.address.trim() === resolvedAddress;
 
   return (
     <FlowScreen
       title="Your Location"
       subtitle="Use your current location or type where you are"
       onBack={onBack}
-      footer={<PrimaryButton title="Continue" trailingArrow onPress={goNext} />}
+      footer={
+        <PrimaryButton
+          title={checking ? 'Finding place...' : 'Continue'}
+          trailingArrow
+          disabled={checking || locating}
+          onPress={() => void goNext()}
+        />
+      }
     >
       <View style={styles.searchRow}>
         <View style={styles.search}>
@@ -274,7 +304,7 @@ export function LocationStep({ draft, update, onBack, onNext }: StepProps) {
             placeholder="Address or nearby landmark"
             placeholderTextColor={ui.muted}
             style={styles.searchInput}
-            value={draft.place.address}
+            value={draft.place.address === DEMO_PLACE.address ? '' : draft.place.address}
           />
         </View>
         <Pressable
@@ -287,40 +317,119 @@ export function LocationStep({ draft, update, onBack, onNext }: StepProps) {
           <Feather name={locating ? 'loader' : 'crosshair'} size={20} color={ui.orange} />
         </Pressable>
       </View>
-      <PrototypeMap height={280} label="You are here" note="Illustration, not a live map" />
+      {located ? (
+        <LiveMap
+          driver={{ lat: draft.place.latitude, lng: draft.place.longitude }}
+          provider={null}
+          height={280}
+        />
+      ) : (
+        <PrototypeMap
+          height={280}
+          label={locating ? 'Finding your location' : 'Set your location'}
+        />
+      )}
       <View style={styles.placeCard}>
         <IconTile name="map-pin" size={44} />
         <View style={styles.flex}>
-          <Text style={styles.cardTitleSmall}>Current Location</Text>
-          <Muted>{draft.place.address || 'Not set'}</Muted>
+          <Text style={styles.cardTitleSmall}>
+            {locating ? 'Finding your location...' : located ? 'Your location' : 'Location'}
+          </Text>
           <Muted>
-            {latitude}, {longitude}
+            {locating
+              ? 'Please wait'
+              : draft.place.address && draft.place.address !== DEMO_PLACE.address
+                ? draft.place.address
+                : 'Not set'}
           </Muted>
         </View>
-        <EditButton label="Edit coordinates" onPress={() => setEditing(!editing)} />
       </View>
-      {editing && (
-        <View style={styles.coordinates}>
-          <View style={styles.flex}>
-            <TextField
-              label="Latitude"
-              keyboardType="numbers-and-punctuation"
-              onChangeText={setLatitude}
-              value={latitude}
-            />
-          </View>
-          <View style={styles.flex}>
-            <TextField
-              label="Longitude"
-              keyboardType="numbers-and-punctuation"
-              onChangeText={setLongitude}
-              value={longitude}
-            />
-          </View>
-        </View>
-      )}
       {!!error && <ErrorText>{error}</ErrorText>}
     </FlowScreen>
+  );
+}
+
+/** Up to MAX_PHOTOS photos of the problem, from the camera or the photo library. */
+function PhotoPicker({
+  photos,
+  onChange,
+}: {
+  photos: DraftPhoto[];
+  onChange: (photos: DraftPhoto[]) => void;
+}) {
+  const [error, setError] = useState('');
+
+  async function add(source: 'camera' | 'library') {
+    setError('');
+    const permission =
+      source === 'camera'
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      setError(
+        `Allow ${source === 'camera' ? 'camera' : 'photo'} access in Settings to add photos.`,
+      );
+      return;
+    }
+    const options: ImagePicker.ImagePickerOptions = {
+      mediaTypes: ['images'],
+      quality: 0.5,
+      allowsMultipleSelection: source === 'library',
+      selectionLimit: MAX_PHOTOS - photos.length,
+    };
+    const result =
+      source === 'camera'
+        ? await ImagePicker.launchCameraAsync(options)
+        : await ImagePicker.launchImageLibraryAsync(options);
+    if (result.canceled) return;
+    const picked = result.assets.map((asset) => ({
+      uri: asset.uri,
+      mimeType: asset.mimeType === 'image/png' ? 'image/png' : 'image/jpeg',
+    }));
+    onChange([...photos, ...picked].slice(0, MAX_PHOTOS));
+  }
+
+  return (
+    <View style={styles.photoBlock}>
+      <Text style={styles.cardTitleSmall}>Photos (optional)</Text>
+      <Muted>Show the provider the problem. Up to {MAX_PHOTOS} photos.</Muted>
+      <View style={styles.photoRow}>
+        {photos.map((photo, index) => (
+          <View key={photo.uri} style={styles.photoThumbWrap}>
+            <Image source={{ uri: photo.uri }} style={styles.photoThumb} />
+            <Pressable
+              accessibilityLabel="Remove photo"
+              accessibilityRole="button"
+              onPress={() => onChange(photos.filter((_, i) => i !== index))}
+              style={styles.photoRemove}
+            >
+              <Feather name="x" size={14} color="#FFFFFF" />
+            </Pressable>
+          </View>
+        ))}
+        {photos.length < MAX_PHOTOS && (
+          <>
+            <Pressable
+              accessibilityLabel="Take a photo"
+              accessibilityRole="button"
+              onPress={() => void add('camera')}
+              style={styles.photoAdd}
+            >
+              <Feather name="camera" size={22} color={ui.orange} />
+            </Pressable>
+            <Pressable
+              accessibilityLabel="Choose photos"
+              accessibilityRole="button"
+              onPress={() => void add('library')}
+              style={styles.photoAdd}
+            >
+              <Feather name="image" size={22} color={ui.orange} />
+            </Pressable>
+          </>
+        )}
+      </View>
+      {!!error && <ErrorText>{error}</ErrorText>}
+    </View>
   );
 }
 
@@ -427,7 +536,10 @@ export function ReviewStep({
         <Feather name="shield" size={18} color={ui.orange} />
         <View style={styles.flex}>
           <Muted>
-            Providers will send you offers. You choose the best one. Photos are not connected yet.
+            Providers will send you offers. You choose the best one.
+            {draft.photos.length > 0
+              ? ` ${draft.photos.length} photo${draft.photos.length === 1 ? '' : 's'} will be sent with your request.`
+              : ''}
           </Muted>
         </View>
       </View>
@@ -437,12 +549,37 @@ export function ReviewStep({
 }
 
 const styles = StyleSheet.create({
+  photoBlock: { gap: spacing.sm, marginTop: spacing.md },
+  photoRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  photoThumbWrap: { width: 84, height: 84 },
+  photoThumb: { width: 84, height: 84, borderRadius: radius.md, backgroundColor: ui.line },
+  photoRemove: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  photoAdd: {
+    width: 84,
+    height: 84,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: ui.orange,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   flex: { flex: 1, gap: 2 },
   brandRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   brandText: { gap: spacing.xs, flex: 1 },
   placeRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   heading: { gap: spacing.xs },
-  title: { color: ui.ink, fontSize: 25, fontWeight: fontWeight.bold },
+  title: { color: ui.ink, fontSize: 25, fontFamily: fontFamily.bold },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   serviceCard: {
     flexBasis: '47%',
@@ -456,9 +593,9 @@ const styles = StyleSheet.create({
     minHeight: 170,
   },
   serviceTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  selectedCard: { borderColor: ui.orange, borderWidth: 1.5, backgroundColor: '#FFF9F5' },
-  cardTitle: { color: ui.ink, fontSize: fontSize.subtitle - 1, fontWeight: fontWeight.semibold },
-  cardTitleSmall: { color: ui.ink, fontSize: fontSize.body, fontWeight: fontWeight.semibold },
+  selectedCard: { borderColor: ui.orange, borderWidth: 1.5, backgroundColor: ui.tint },
+  cardTitle: { color: ui.ink, fontSize: fontSize.subtitle - 1, fontFamily: fontFamily.medium },
+  cardTitleSmall: { color: ui.ink, fontSize: fontSize.body, fontFamily: fontFamily.medium },
   vehicleRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -480,7 +617,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     paddingHorizontal: spacing.lg,
   },
-  searchInput: { flex: 1, paddingVertical: spacing.md, color: ui.ink, fontSize: fontSize.body },
+  searchInput: {
+    flex: 1,
+    paddingVertical: spacing.md,
+    color: ui.ink,
+    fontFamily: fontFamily.regular,
+    fontSize: fontSize.body,
+  },
   locate: {
     width: 46,
     height: 46,
@@ -501,14 +644,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg + 2,
     padding: spacing.md,
   },
-  coordinates: { flexDirection: 'row', gap: spacing.md },
   edit: {
     backgroundColor: ui.soft,
     borderRadius: radius.pill,
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
-  editText: { color: ui.ink, fontSize: fontSize.caption + 1 },
+  editText: { color: ui.ink, fontFamily: fontFamily.regular, fontSize: fontSize.caption + 1 },
   reviewCard: {
     backgroundColor: ui.card,
     borderWidth: 1,
@@ -523,7 +665,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
   },
   reviewLine: { borderBottomWidth: 1, borderBottomColor: ui.line },
-  reviewLabel: { color: ui.muted, fontSize: fontSize.caption },
+  reviewLabel: { color: ui.muted, fontFamily: fontFamily.regular, fontSize: fontSize.caption },
   shield: {
     flexDirection: 'row',
     gap: spacing.sm,
