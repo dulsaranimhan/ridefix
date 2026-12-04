@@ -2,6 +2,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { NavLink, Route, Routes, useNavigate } from 'react-router';
+import { AdminAuthProvider, useAdminAuth } from './auth';
 import {
   Activity, ArrowRight, Bell, CarFront, CheckCircle2,
   ChevronRight, ClipboardList, Clock3,
@@ -43,7 +44,6 @@ type ApiBid = { id: string; requestId: string; providerId: string; providerName:
 const BID_STATUSES: BidStatus[] = ['Submitted', 'Accepted', 'Rejected', 'Expired', 'Withdrawn'];
 type AdminData = { requests: ServiceRequest[]; onlineProviders: number | null; loading: boolean; error: string; refresh: () => void };
 const AdminDataContext = createContext<AdminData | null>(null);
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/+$/, '');
 
 function useAdminData() {
   const value = useContext(AdminDataContext);
@@ -83,13 +83,14 @@ function AdminDataProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refreshToken, setRefreshToken] = useState(0);
+  const { apiFetch } = useAdminAuth();
   useEffect(() => {
     let active = true;
     const load = async () => {
       try {
         const [requestsResponse, ...bidResponses] = await Promise.all([
-          fetch(`${API_BASE}/requests/admin`),
-          ...BID_STATUSES.map((status) => fetch(`${API_BASE}/bids?status=${encodeURIComponent(status)}`)),
+          apiFetch('/requests/admin'),
+          ...BID_STATUSES.map((status) => apiFetch(`/bids?status=${encodeURIComponent(status)}`)),
         ]);
         const failedResponse = [requestsResponse, ...bidResponses].find((response) => !response.ok);
         if (failedResponse) throw new Error(`Admin API unavailable (${failedResponse.status}). Start the local RideFix backend and check VITE_API_BASE_URL.`);
@@ -100,7 +101,7 @@ function AdminDataProvider({ children }: { children: ReactNode }) {
         const bids = bidBodies.flatMap((body) => body.bids);
         if (active) { setRequests(mapData(requestBody.requests, bids)); setError(''); }
         // Online providers come from Matching. If it is down, the rest of the dashboard still works.
-        const stats = await fetch(`${API_BASE}/matching/stats`)
+        const stats = await apiFetch('/matching/stats')
           .then((response) => (response.ok ? (response.json() as Promise<{ onlineProviders: number }>) : null))
           .catch(() => null);
         if (active) setOnlineProviders(stats ? stats.onlineProviders : null);
@@ -113,7 +114,7 @@ function AdminDataProvider({ children }: { children: ReactNode }) {
     void load();
     const timer = window.setInterval(load, 5000);
     return () => { active = false; window.clearInterval(timer); };
-  }, [refreshToken]);
+  }, [refreshToken, apiFetch]);
   const value = useMemo(() => ({ requests, onlineProviders, loading, error, refresh: () => setRefreshToken((value) => value + 1) }), [requests, onlineProviders, loading, error]);
   return <AdminDataContext.Provider value={value}>{children}</AdminDataContext.Provider>;
 }
@@ -179,6 +180,7 @@ function PageHeading({
 
 function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { user, logout } = useAdminAuth();
 
   const menu = [
     {
@@ -271,7 +273,10 @@ function AppShell() {
               <span /> Live data
             </span>
             <Bell size={19} />
-            <span className="rf-avatar small">A</span>
+            <span className="rf-avatar small" title={user.email}>
+              {(user.fullName || user.email).charAt(0).toUpperCase()}
+            </span>
+            <button className="rf-logout" onClick={logout}>Log out</button>
           </div>
         </header>
 
@@ -886,5 +891,11 @@ function RequestsPage() {
 }
 
 export function App() {
-  return <AdminDataProvider><AppShell /></AdminDataProvider>;
+  return (
+    <AdminAuthProvider>
+      <AdminDataProvider>
+        <AppShell />
+      </AdminDataProvider>
+    </AdminAuthProvider>
+  );
 }
