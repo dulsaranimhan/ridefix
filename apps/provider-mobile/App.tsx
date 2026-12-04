@@ -1,15 +1,14 @@
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import type { Session } from '@supabase/supabase-js';
 
 import { colors } from '@ridefix/ui-tokens';
 import { LocationShareProvider } from './src/lib/location-share';
-import { supabase } from './src/lib/supabase';
+import { AuthProvider, useAuth } from './src/lib/auth';
 
 import { ActiveJobScreen } from './src/screens/ActiveJobScreen';
 import { JobsScreen } from './src/screens/JobsScreen';
@@ -49,39 +48,9 @@ function ProviderTabs() {
   );
 }
 
-export default function App() {
-  const [session, setSession] = useState<Session | null>(null);
-  const [loading, setLoading] = useState(true);
+function Root() {
+  const { user, loading } = useAuth();
   const [showRegister, setShowRegister] = useState(false);
-
-  useEffect(() => {
-    let mounted = true;
-
-    async function loadSession() {
-      const { data, error } = await supabase.auth.getSession();
-
-      if (mounted) {
-        if (error) {
-          console.error('Session error:', error.message);
-        }
-        setSession(data.session);
-        setLoading(false);
-      }
-    }
-
-    loadSession();
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, newSession) => {
-      setSession(newSession);
-    });
-
-    return () => {
-      mounted = false;
-      subscription.unsubscribe();
-    };
-  }, []);
 
   return (
     <SafeAreaProvider>
@@ -97,8 +66,8 @@ export default function App() {
           >
             <ActivityIndicator size="large" color={colors.accent} />
           </View>
-        ) : session ? (
-          <LocationShareProvider>
+        ) : user ? (
+          <LocationShareProvider key={user.id}>
             <ProviderTabs />
           </LocationShareProvider>
         ) : showRegister ? (
@@ -110,5 +79,13 @@ export default function App() {
 
       <StatusBar style="dark" />
     </SafeAreaProvider>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <Root />
+    </AuthProvider>
   );
 }

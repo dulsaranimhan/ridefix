@@ -1,9 +1,11 @@
 import { Alert, Pressable, StyleSheet, Text } from 'react-native';
 import { Card, Muted, Screen } from '../components/Screen';
-import { supabase } from '../lib/supabase';
+import { useAuth } from '../lib/auth';
 import { colors, fontSize, fontWeight, spacing } from '@ridefix/ui-tokens';
 
 export function ProfileScreen() {
+  const { logout } = useAuth();
+
   async function handleLogout() {
     Alert.alert('Logout', 'Are you sure you want to logout?', [
       { text: 'Cancel', style: 'cancel' },
@@ -11,10 +13,10 @@ export function ProfileScreen() {
         text: 'Logout',
         style: 'destructive',
         onPress: async () => {
-          const { error } = await supabase.auth.signOut();
-
-          if (error) {
-            Alert.alert('Logout failed', error.message);
+          try {
+            await logout();
+          } catch (error) {
+            Alert.alert('Logout failed', error instanceof Error ? error.message : 'Please try again.');
           }
         },
       },

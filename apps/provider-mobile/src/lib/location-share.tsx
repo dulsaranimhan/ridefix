@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import * as Location from 'expo-location';
 import { io, type Socket } from 'socket.io-client';
 import { config } from '../config';
-import { getProvider } from './provider-identity';
+import { getAuthToken } from './request-api';
 
 /** How often the phone sends its location. Faster during a job so the driver's map moves smoothly. */
 const ONLINE_INTERVAL_MS = 10_000;
@@ -94,13 +94,13 @@ export function LocationShareProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     void (async () => {
       try {
-        const provider = await getProvider();
+        const token = getAuthToken();
+        if (!token) throw new Error('Please login again.');
         if (cancelled) return;
-        // The Provider app has no auth-service token yet (M5), so it uses AUTH_TRANSITION mode.
         const socket = io(config.apiBaseUrl, {
           path: '/tracking/socket.io',
           transports: ['websocket'],
-          auth: { userId: provider.id, role: 'provider' },
+          auth: { token },
         });
         socket.on('connect_error', (e) => setError(`Tracking connection failed: ${e.message}`));
         socketRef.current = socket;
