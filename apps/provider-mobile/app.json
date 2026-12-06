@@ -16,6 +16,10 @@
           "NSAllowsArbitraryLoads": true,
           "NSAllowsLocalNetworking": true
         }
+      },
+      "icon": {
+        "light": "./assets/icon.png",
+        "dark": "./assets/icon-dark.png"
       }
     },
     "android": {
@@ -52,7 +56,8 @@
           },
           "ios": {}
         }
-      ]
+      ],
+      "expo-status-bar"
     ],
     "splash": {
       "image": "./assets/splash-icon.png",

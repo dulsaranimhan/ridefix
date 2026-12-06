@@ -5,8 +5,9 @@ import {
   useFonts,
 } from '@expo-google-fonts/space-grotesk';
 import * as SplashScreen from 'expo-splash-screen';
+import { AnimatedSplash } from './src/components/AnimatedSplash';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -111,6 +112,8 @@ export default function App() {
     SpaceGrotesk_500Medium,
     SpaceGrotesk_700Bold,
   });
+  const [splashDone, setSplashDone] = useState(false);
+  const finishSplash = useCallback(() => setSplashDone(true), []);
   useEffect(() => {
     if (fontsLoaded || fontError) void SplashScreen.hideAsync();
   }, [fontsLoaded, fontError]);
@@ -119,6 +122,15 @@ export default function App() {
   return (
     <AuthProvider>
       <Root />
+      {!splashDone && (
+        <AnimatedSplash
+          background={colors.background}
+          image={require('./assets/splash-icon.png')}
+          rideColor={colors.text}
+          fixColor={colors.primary}
+          onDone={finishSplash}
+        />
+      )}
     </AuthProvider>
   );
 }

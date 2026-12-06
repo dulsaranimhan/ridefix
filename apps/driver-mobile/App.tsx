@@ -5,7 +5,8 @@ import {
   useFonts,
 } from '@expo-google-fonts/space-grotesk';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
+import { AnimatedSplash } from './src/components/AnimatedSplash';
+import { useCallback, useEffect, useState } from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { DarkTheme, NavigationContainer } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
@@ -42,6 +43,8 @@ export default function App() {
     SpaceGrotesk_500Medium,
     SpaceGrotesk_700Bold,
   });
+  const [splashDone, setSplashDone] = useState(false);
+  const finishSplash = useCallback(() => setSplashDone(true), []);
   useEffect(() => {
     if (fontsLoaded || fontError) void SplashScreen.hideAsync();
   }, [fontsLoaded, fontError]);
@@ -62,6 +65,15 @@ export default function App() {
           </Tab.Navigator>
         </NavigationContainer>
       </DriverDataProvider>
+      {!splashDone && (
+        <AnimatedSplash
+          background={colors.primary}
+          image={require('./assets/splash-icon.png')}
+          rideColor={colors.onPrimary}
+          fixColor={'#FFFFFF'}
+          onDone={finishSplash}
+        />
+      )}
       <StatusBar style="light" />
     </SafeAreaProvider>
   );

@@ -39,7 +39,8 @@
           },
           "ios": {}
         }
-      ]
+      ],
+      "expo-status-bar"
     ],
     "ios": {
       "bundleIdentifier": "lk.ridefix.driver",
@@ -49,6 +50,10 @@
           "NSAllowsArbitraryLoads": true,
           "NSAllowsLocalNetworking": true
         }
+      },
+      "icon": {
+        "light": "./assets/icon.png",
+        "dark": "./assets/icon-dark.png"
       }
     },
     "android": {
