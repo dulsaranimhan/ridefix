@@ -1,5 +1,14 @@
+import {
+  SpaceGrotesk_400Regular,
+  SpaceGrotesk_500Medium,
+  SpaceGrotesk_700Bold,
+  useFonts,
+} from '@expo-google-fonts/space-grotesk';
+import * as SplashScreen from 'expo-splash-screen';
+import { AnimatedSplash } from './src/components/AnimatedSplash';
+import { useCallback, useEffect, useState } from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { DarkTheme, NavigationContainer } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { colors } from '@ridefix/ui-tokens';
@@ -11,13 +20,15 @@ import { NotificationsScreen } from './src/screens/NotificationsScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 import { VehiclesScreen } from './src/screens/VehiclesScreen';
 
+void SplashScreen.preventAutoHideAsync();
+
 const Tab = createBottomTabNavigator();
 
 const theme = {
-  ...DefaultTheme,
+  ...DarkTheme,
   colors: {
-    ...DefaultTheme.colors,
-    primary: colors.accent,
+    ...DarkTheme.colors,
+    primary: colors.primary,
     background: ui.background,
     card: ui.background,
     text: colors.text,
@@ -26,6 +37,19 @@ const theme = {
 };
 
 export default function App() {
+  // Keep the splash screen up until the brand font is ready, so text never jumps.
+  const [fontsLoaded, fontError] = useFonts({
+    SpaceGrotesk_400Regular,
+    SpaceGrotesk_500Medium,
+    SpaceGrotesk_700Bold,
+  });
+  const [splashDone, setSplashDone] = useState(false);
+  const finishSplash = useCallback(() => setSplashDone(true), []);
+  useEffect(() => {
+    if (fontsLoaded || fontError) void SplashScreen.hideAsync();
+  }, [fontsLoaded, fontError]);
+  if (!fontsLoaded && !fontError) return null;
+
   return (
     <SafeAreaProvider>
       <DriverDataProvider>
@@ -41,7 +65,16 @@ export default function App() {
           </Tab.Navigator>
         </NavigationContainer>
       </DriverDataProvider>
-      <StatusBar style="dark" />
+      {!splashDone && (
+        <AnimatedSplash
+          background={colors.primary}
+          image={require('./assets/splash-icon.png')}
+          rideColor={colors.onPrimary}
+          fixColor={'#FFFFFF'}
+          onDone={finishSplash}
+        />
+      )}
+      <StatusBar style="light" />
     </SafeAreaProvider>
   );
 }

@@ -2,7 +2,7 @@ import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { fontSize, fontWeight, spacing } from '@ridefix/ui-tokens';
+import { fontFamily, fontSize, spacing } from '@ridefix/ui-tokens';
 import { ErrorText, Muted, PageTitle, Screen } from '../components/Screen';
 import { FilterChip, IconTile } from '../components/parts';
 import {
@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
   filters: { flexDirection: 'row', gap: spacing.sm },
   empty: { paddingVertical: spacing.xl, alignItems: 'center' },
   group: { gap: spacing.xs },
-  day: { color: ui.ink, fontSize: fontSize.body, fontWeight: fontWeight.semibold },
+  day: { color: ui.ink, fontSize: fontSize.body, fontFamily: fontFamily.medium },
   row: {
     flexDirection: 'row',
     gap: spacing.md,
@@ -112,8 +112,8 @@ const styles = StyleSheet.create({
     borderBottomColor: ui.line,
   },
   rowText: { flex: 1, gap: 2 },
-  rowTitle: { color: ui.ink, fontSize: fontSize.body - 1, fontWeight: fontWeight.semibold },
+  rowTitle: { color: ui.ink, fontSize: fontSize.body - 1, fontFamily: fontFamily.medium },
   rowMeta: { alignItems: 'flex-end', gap: spacing.sm },
-  time: { color: ui.muted, fontSize: fontSize.caption },
+  time: { color: ui.muted, fontFamily: fontFamily.regular, fontSize: fontSize.caption },
   unread: { width: 8, height: 8, borderRadius: 4, backgroundColor: ui.orangeDeep },
 });

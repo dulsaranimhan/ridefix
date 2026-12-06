@@ -2,14 +2,14 @@ import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { fontSize, fontWeight, radius, spacing } from '@ridefix/ui-tokens';
+import { fontFamily, fontSize, radius, spacing } from '@ridefix/ui-tokens';
 import { PrimaryButton } from '../components/PrimaryButton';
-import { PrototypeMap } from '../components/PrototypeMap';
+import { HereMap } from '../components/HereMap';
 import { ErrorText, Muted, Screen } from '../components/Screen';
 import { BellButton, IconTile, Logo, StatusPill, VehicleIcon } from '../components/parts';
 import { formatLkr, useDriverData, vehicleLabel } from '../lib/driver-data';
+import { uploadPhoto } from '../lib/extras-api';
 import type { Bid, RideRequest } from '../lib/request-api';
-import { supabase } from '../lib/supabase';
 import { ui } from '../theme';
 import { RequestHistory, RequestRow } from './RequestHistory';
 import {
@@ -59,11 +59,13 @@ const HOME_SERVICES: ServiceName[] = ['Roadside Assistance', 'Book a Garage', 'T
 function providerInfo(request: RideRequest, bid: Bid | undefined): ProviderCardInfo {
   if (!bid) {
     return {
+      providerId: request.providerId,
       name: 'Your provider',
       detail: request.providerId ? `Provider ${request.providerId.slice(0, 8)}` : undefined,
     };
   }
   return {
+    providerId: bid.providerId,
     name: bid.providerName,
     etaMinutes: bid.etaMinutes,
     priceLabel: formatLkr(bid.priceLkr),
@@ -82,6 +84,7 @@ export function HomeScreen() {
     vehicle: null,
     problem: PROBLEMS[0],
     notes: '',
+    photos: [],
     place,
   });
   const [sending, setSending] = useState(false);
@@ -132,6 +135,7 @@ export function HomeScreen() {
       vehicle: defaultVehicle,
       problem: PROBLEMS[0],
       notes: '',
+      photos: [],
       place,
     });
     setReturnToReview(false);
@@ -158,7 +162,7 @@ export function HomeScreen() {
   }
 
   async function send() {
-    if (!supabase || !user) {
+    if (!user) {
       setSendError('Sign in from Profile before sending a request. Your details stay here.');
       return;
     }
@@ -171,6 +175,18 @@ export function HomeScreen() {
         problemDescription: describeProblem(draft),
         place: draft.place,
       });
+      // The request is already sent; a failed photo does not undo it.
+      let failed = 0;
+      for (const photo of draft.photos) {
+        try {
+          await uploadPhoto(request.id, photo.uri, photo.mimeType);
+        } catch {
+          failed += 1;
+        }
+      }
+      if (failed > 0) {
+        console.warn(`[driver-mobile] ${failed} photo(s) could not be uploaded`);
+      }
       openStatus(request);
     } catch (error) {
       setSendError(error instanceof Error ? error.message : 'Could not send your request.');
@@ -266,6 +282,8 @@ export function HomeScreen() {
       if (status === 'Completed') {
         return (
           <ServiceCompleted
+            requestId={statusRequest.id}
+            providerName={provider.name}
             priceLabel={provider.priceLabel}
             completedAt={statusRequest.updatedAt}
             onDone={goHome}
@@ -275,6 +293,7 @@ export function HomeScreen() {
       if (status === 'In progress') {
         return (
           <ServiceInProgress
+            requestId={statusRequest.id}
             provider={provider}
             updatedAt={statusRequest.updatedAt}
             onBack={goHome}
@@ -286,6 +305,12 @@ export function HomeScreen() {
           <LiveTracking
             provider={provider}
             status={status === 'On the way' ? 'On the way' : 'Booked'}
+            requestId={statusRequest.id}
+            providerId={statusRequest.providerId}
+            driverLocation={{
+              lat: statusRequest.locationLatitude,
+              lng: statusRequest.locationLongitude,
+            }}
             onBack={route === 'tracking' ? back : goHome}
           />
         );
@@ -392,7 +417,7 @@ export function HomeScreen() {
         </View>
         <VehicleIcon kind={defaultVehicle?.kind ?? 'car'} size={70} dark />
         <View style={styles.chevron}>
-          <Feather name="chevron-right" size={18} color={ui.ink} />
+          <Feather name="chevron-right" size={18} color={ui.onAccent} />
         </View>
       </Pressable>
 
@@ -418,7 +443,7 @@ export function HomeScreen() {
         })}
       </View>
 
-      <PrototypeMap height={150} label="You are here" />
+      <HereMap place={place} height={150} />
 
       <View style={styles.sectionRow}>
         <Text style={styles.section}>Recent Activity</Text>
@@ -460,7 +485,7 @@ const styles = StyleSheet.create({
   brandText: { gap: spacing.xs, flex: 1 },
   placeRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   greeting: { gap: spacing.xs },
-  greetingTitle: { color: ui.ink, fontSize: 28, fontWeight: fontWeight.bold },
+  greetingTitle: { color: ui.ink, fontSize: 28, fontFamily: fontFamily.bold },
   search: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -470,9 +495,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md + 2,
   },
-  searchText: { color: ui.muted, fontSize: fontSize.body },
+  searchText: { color: ui.muted, fontFamily: fontFamily.regular, fontSize: fontSize.body },
   activeCard: {
-    backgroundColor: '#FFF9F5',
+    backgroundColor: ui.tint,
     borderWidth: 1.5,
     borderColor: ui.orange,
     borderRadius: radius.lg + 2,
@@ -480,10 +505,10 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   activeTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  activeTitle: { color: ui.ink, fontSize: fontSize.body, fontWeight: fontWeight.semibold },
+  activeTitle: { color: ui.ink, fontSize: fontSize.body, fontFamily: fontFamily.medium },
   summary: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   summaryText: { flex: 1, gap: 2 },
-  summaryTitle: { color: ui.ink, fontSize: fontSize.body, fontWeight: fontWeight.semibold },
+  summaryTitle: { color: ui.ink, fontSize: fontSize.body, fontFamily: fontFamily.medium },
   vehicleCard: {
     backgroundColor: ui.dark,
     borderRadius: radius.lg + 2,
@@ -493,8 +518,8 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   vehicleText: { flex: 1, gap: spacing.xs },
-  vehicleName: { color: '#FFFFFF', fontSize: fontSize.subtitle, fontWeight: fontWeight.semibold },
-  vehiclePlate: { color: '#D8DAE0', fontSize: fontSize.body - 1 },
+  vehicleName: { color: '#FFFFFF', fontSize: fontSize.subtitle, fontFamily: fontFamily.medium },
+  vehiclePlate: { color: '#D8DAE0', fontFamily: fontFamily.regular, fontSize: fontSize.body - 1 },
   chevron: {
     position: 'absolute',
     top: spacing.md,
@@ -502,13 +527,13 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: ui.orange,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  section: { color: ui.ink, fontSize: fontSize.subtitle, fontWeight: fontWeight.semibold },
+  section: { color: ui.ink, fontSize: fontSize.subtitle, fontFamily: fontFamily.medium },
   sectionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  seeAll: { color: ui.muted, fontSize: fontSize.body - 1 },
+  seeAll: { color: ui.muted, fontFamily: fontFamily.regular, fontSize: fontSize.body - 1 },
   services: { flexDirection: 'row', gap: spacing.md },
   service: {
     flex: 1,
@@ -524,7 +549,7 @@ const styles = StyleSheet.create({
   serviceName: {
     color: ui.ink,
     fontSize: fontSize.caption + 1,
-    fontWeight: fontWeight.medium,
+    fontFamily: fontFamily.medium,
     textAlign: 'center',
   },
   recent: {

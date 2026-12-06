@@ -1,5 +1,7 @@
 import { createServiceApp, HttpError } from '@ridefix/service-kit';
 import { pool } from './db';
+import { listMatches, matchRequest } from './matches';
+import { findNearbyProviders, parseNearbyQuery } from './nearby';
 
 export const SERVICE_NAME = 'matching-service';
 
@@ -19,12 +21,22 @@ const AVAILABILITY_COLUMNS = `
   is_available AS "isAvailable",
   updated_at AS "updatedAt"`;
 
+function requireUuid(value: unknown, code: string, label: string): string {
+  if (typeof value !== 'string' || !UUID_PATTERN.test(value)) {
+    throw new HttpError(400, code, `A valid ${label} UUID is required`);
+  }
+  return value;
+}
+
 function requireProviderId(value: unknown): string {
   if (typeof value !== 'string' || !UUID_PATTERN.test(value)) {
     throw new HttpError(400, 'invalid_provider_id', 'A valid provider ID UUID is required');
   }
   return value;
 }
+
+/** How long "online" counts on the admin dashboard without the provider going online again. */
+const ONLINE_FRESH_HOURS = 12;
 
 export function buildApp() {
   return createServiceApp({ name: SERVICE_NAME }, (app) => {
@@ -56,6 +68,45 @@ export function buildApp() {
         [providerId, isAvailable],
       );
       res.json({ availability: result.rows[0] });
+    });
+
+    // Online providers near a point, nearest first: GET /matching/nearby?lat=6.92&lng=79.86&radiusKm=5
+    app.get('/matching/nearby', async (req, res) => {
+      const query = parseNearbyQuery(req.query);
+      const providers = await findNearbyProviders(query);
+      res.json({ radiusKm: query.radiusKm, providers });
+    });
+
+    // Request Service calls this right after a driver creates a request.
+    // Body: { lat, lng, radiusKm? }. Answers with the providers it matched, nearest first.
+    app.post('/matching/requests/:requestId/matches', async (req, res) => {
+      const requestId = requireUuid(req.params.requestId, 'invalid_request_id', 'request ID');
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const near = parseNearbyQuery({
+        lat: body.lat === undefined ? undefined : String(body.lat),
+        lng: body.lng === undefined ? undefined : String(body.lng),
+        radiusKm: body.radiusKm === undefined ? undefined : String(body.radiusKm),
+      });
+      const matches = await matchRequest(requestId, near);
+      res.status(201).json({ requestId, matches });
+    });
+
+    app.get('/matching/requests/:requestId/matches', async (req, res) => {
+      const requestId = requireUuid(req.params.requestId, 'invalid_request_id', 'request ID');
+      res.json({ requestId, matches: await listMatches(requestId) });
+    });
+
+    // Numbers for the admin dashboard. A provider counts as online only if they went online in the
+    // last ONLINE_FRESH_HOURS, so old test rows and providers whose account is gone drop out on
+    // their own. (Matching may not read auth-service's users table to check accounts directly.)
+    app.get('/matching/stats', async (_req, res) => {
+      const result = await pool.query<{ onlineProviders: number }>(
+        `SELECT COUNT(*)::int AS "onlineProviders"
+         FROM provider_availability
+         WHERE is_available AND updated_at > NOW() - make_interval(hours => $1)`,
+        [ONLINE_FRESH_HOURS],
+      );
+      res.json({ onlineProviders: result.rows[0]?.onlineProviders ?? 0 });
     });
 
     app.get('/matching/route', async (req, res, next) => {

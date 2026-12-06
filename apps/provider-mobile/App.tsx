@@ -1,14 +1,23 @@
+import {
+  SpaceGrotesk_400Regular,
+  SpaceGrotesk_500Medium,
+  SpaceGrotesk_700Bold,
+  useFonts,
+} from '@expo-google-fonts/space-grotesk';
+import * as SplashScreen from 'expo-splash-screen';
+import { AnimatedSplash } from './src/components/AnimatedSplash';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { DarkTheme, NavigationContainer } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import type { Session } from '@supabase/supabase-js';
 
-import { colors } from '@ridefix/ui-tokens';
-import { supabase } from './src/lib/supabase';
+import { colors, fontFamily } from '@ridefix/ui-tokens';
+import { LocationShareProvider } from './src/lib/location-share';
+import { AuthProvider, useAuth } from './src/lib/auth';
 
 import { ActiveJobScreen } from './src/screens/ActiveJobScreen';
 import { JobsScreen } from './src/screens/JobsScreen';
@@ -17,13 +26,15 @@ import { ProfileScreen } from './src/screens/ProfileScreen';
 import { LoginScreen } from './src/screens/LoginScreen';
 import { RegisterScreen } from './src/screens/RegisterScreen';
 
+void SplashScreen.preventAutoHideAsync();
+
 const Tab = createBottomTabNavigator();
 
 const theme = {
-  ...DefaultTheme,
+  ...DarkTheme,
   colors: {
-    ...DefaultTheme.colors,
-    primary: colors.accent,
+    ...DarkTheme.colors,
+    primary: colors.primary,
     background: colors.background,
     card: colors.background,
     text: colors.text,
@@ -31,14 +42,26 @@ const theme = {
   },
 };
 
+const TAB_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
+  Jobs: 'construct-outline',
+  'Active job': 'navigate-outline',
+  Notifications: 'notifications-outline',
+  Profile: 'person-circle-outline',
+};
+
 function ProviderTabs() {
   return (
     <Tab.Navigator
-      screenOptions={{
+      screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor: colors.accent,
+        tabBarActiveTintColor: colors.primary,
+        tabBarStyle: { backgroundColor: colors.panel, borderTopColor: colors.border },
+        tabBarLabelStyle: { fontFamily: fontFamily.medium },
         tabBarInactiveTintColor: colors.textMuted,
-      }}
+        tabBarIcon: ({ color, size }) => (
+          <Ionicons name={TAB_ICONS[route.name] ?? 'ellipse-outline'} size={size} color={color} />
+        ),
+      })}
     >
       <Tab.Screen name="Jobs" component={JobsScreen} />
       <Tab.Screen name="Active job" component={ActiveJobScreen} />
@@ -48,39 +71,9 @@ function ProviderTabs() {
   );
 }
 
-export default function App() {
-  const [session, setSession] = useState<Session | null>(null);
-  const [loading, setLoading] = useState(true);
+function Root() {
+  const { user, loading } = useAuth();
   const [showRegister, setShowRegister] = useState(false);
-
-  useEffect(() => {
-    let mounted = true;
-
-    async function loadSession() {
-      const { data, error } = await supabase.auth.getSession();
-
-      if (mounted) {
-        if (error) {
-          console.error('Session error:', error.message);
-        }
-        setSession(data.session);
-        setLoading(false);
-      }
-    }
-
-    loadSession();
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, newSession) => {
-      setSession(newSession);
-    });
-
-    return () => {
-      mounted = false;
-      subscription.unsubscribe();
-    };
-  }, []);
 
   return (
     <SafeAreaProvider>
@@ -94,10 +87,12 @@ export default function App() {
               backgroundColor: colors.background,
             }}
           >
-            <ActivityIndicator size="large" color={colors.accent} />
+            <ActivityIndicator size="large" color={colors.primary} />
           </View>
-        ) : session ? (
-          <ProviderTabs />
+        ) : user ? (
+          <LocationShareProvider key={user.id}>
+            <ProviderTabs />
+          </LocationShareProvider>
         ) : showRegister ? (
           <RegisterScreen onLogin={() => setShowRegister(false)} />
         ) : (
@@ -105,7 +100,37 @@ export default function App() {
         )}
       </NavigationContainer>
 
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
     </SafeAreaProvider>
+  );
+}
+
+export default function App() {
+  // Keep the splash screen up until the brand font is ready, so text never jumps.
+  const [fontsLoaded, fontError] = useFonts({
+    SpaceGrotesk_400Regular,
+    SpaceGrotesk_500Medium,
+    SpaceGrotesk_700Bold,
+  });
+  const [splashDone, setSplashDone] = useState(false);
+  const finishSplash = useCallback(() => setSplashDone(true), []);
+  useEffect(() => {
+    if (fontsLoaded || fontError) void SplashScreen.hideAsync();
+  }, [fontsLoaded, fontError]);
+  if (!fontsLoaded && !fontError) return null;
+
+  return (
+    <AuthProvider>
+      <Root />
+      {!splashDone && (
+        <AnimatedSplash
+          background={colors.background}
+          image={require('./assets/splash-icon.png')}
+          rideColor={colors.text}
+          fixColor={colors.primary}
+          onDone={finishSplash}
+        />
+      )}
+    </AuthProvider>
   );
 }

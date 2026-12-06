@@ -12,8 +12,9 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { fontSize, fontWeight, radius, spacing } from '@ridefix/ui-tokens';
+import { fontFamily, fontSize, radius, spacing } from '@ridefix/ui-tokens';
 import { ui } from '../theme';
+import { FadeIn } from './FadeIn';
 
 /** Main tab screen. The bottom navigation sits below it. */
 export function Screen({ children }: { children?: ReactNode }) {
@@ -108,7 +109,7 @@ export function Card({
   dark?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  return <View style={[styles.card, dark && styles.cardDark, style]}>{children}</View>;
+  return <FadeIn style={[styles.card, dark && styles.cardDark, style]}>{children}</FadeIn>;
 }
 
 export function Muted({ children }: { children: ReactNode }) {
@@ -136,7 +137,7 @@ const styles = StyleSheet.create({
     backgroundColor: ui.background,
   },
   titleBlock: { gap: spacing.xs },
-  title: { fontSize: 28, fontWeight: fontWeight.bold, color: ui.ink },
+  title: { fontSize: 28, fontFamily: fontFamily.bold, color: ui.ink },
   round: {
     width: 44,
     height: 44,
@@ -159,6 +160,16 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   cardDark: { backgroundColor: ui.dark, borderColor: ui.dark },
-  muted: { fontSize: fontSize.body - 1, color: ui.muted, lineHeight: 20 },
-  error: { color: ui.red, fontSize: fontSize.body - 1, lineHeight: 20 },
+  muted: {
+    fontFamily: fontFamily.regular,
+    fontSize: fontSize.body - 1,
+    color: ui.muted,
+    lineHeight: 20,
+  },
+  error: {
+    color: ui.red,
+    fontFamily: fontFamily.regular,
+    fontSize: fontSize.body - 1,
+    lineHeight: 20,
+  },
 });

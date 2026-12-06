@@ -1,3 +1,4 @@
+import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { buildApp, SERVICE_NAME } from './app';
 
@@ -54,9 +55,10 @@ const lockedBid = {
   isExpired: false,
 };
 
-describe(SERVICE_NAME, () => {
+describe(`${SERVICE_NAME} in AUTH_TRANSITION mode (no token, IDs sent by the app)`, () => {
   beforeEach(() => {
     jest.resetAllMocks();
+    process.env.AUTH_TRANSITION = 'true';
     global.fetch = mockFetch;
   });
 
@@ -248,5 +250,115 @@ describe(SERVICE_NAME, () => {
 
       expect(res.status).toBe(404);
     });
+  });
+});
+
+const JWT_SECRET = 'test-secret-that-is-at-least-32-characters-long';
+
+function bearer(id: string, role: 'driver' | 'provider') {
+  const token = jwt.sign({ role }, JWT_SECRET, {
+    algorithm: 'HS256',
+    issuer: 'ridefix',
+    subject: id,
+    expiresIn: '1h',
+  });
+  return `Bearer ${token}`;
+}
+
+describe(`${SERVICE_NAME} with login tokens`, () => {
+  beforeEach(() => {
+    jest.resetAllMocks();
+    global.fetch = mockFetch;
+    delete process.env.AUTH_TRANSITION;
+    process.env.JWT_SECRET = JWT_SECRET;
+  });
+
+  it('refuses a request without a token', async () => {
+    const res = await request(buildApp()).post('/bids').send(validBid);
+
+    expect(res.status).toBe(401);
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it('creates a bid for the provider in the token and passes the token on', async () => {
+    mockFetch.mockResolvedValueOnce(requestResponse());
+    mockQuery.mockResolvedValueOnce({ rows: [] });
+    mockQuery.mockResolvedValueOnce({ rows: [{ id: BID_ID, status: 'Submitted' }] });
+    const { providerId: _providerId, ...body } = validBid;
+    const authorization = bearer(PROVIDER_ID, 'provider');
+
+    const res = await request(buildApp()).post('/bids').set('Authorization', authorization).send(body);
+
+    expect(res.status).toBe(201);
+    expect(mockQuery.mock.calls[1][1][1]).toBe(PROVIDER_ID);
+    expect(mockFetch.mock.calls[0][1].headers.Authorization).toBe(authorization);
+  });
+
+  it('refuses a driver placing a bid', async () => {
+    const res = await request(buildApp())
+      .post('/bids')
+      .set('Authorization', bearer(DRIVER_ID, 'driver'))
+      .send(validBid);
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('forbidden_role');
+  });
+
+  it('refuses a providerId that is not the signed-in provider', async () => {
+    const res = await request(buildApp())
+      .post('/bids')
+      .set('Authorization', bearer(PROVIDER_ID, 'provider'))
+      .send({ ...validBid, providerId: DRIVER_ID });
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('user_mismatch');
+  });
+
+  it('stops a provider listing another provider’s bids', async () => {
+    const res = await request(buildApp())
+      .get(`/bids?providerId=${DRIVER_ID}`)
+      .set('Authorization', bearer(PROVIDER_ID, 'provider'));
+
+    expect(res.status).toBe(403);
+  });
+
+  it('accepts a bid as the driver in the token and books with the same token', async () => {
+    mockTransaction([lockedBid]);
+    mockFetch.mockResolvedValueOnce(requestResponse());
+    mockFetch.mockResolvedValueOnce(new Response('{}', { status: 200 }));
+    const authorization = bearer(DRIVER_ID, 'driver');
+
+    const res = await request(buildApp())
+      .post(`/bids/${BID_ID}/accept`)
+      .set('Authorization', authorization)
+      .send({});
+
+    expect(res.status).toBe(200);
+    expect(mockFetch.mock.calls[1][1].headers.Authorization).toBe(authorization);
+  });
+
+  it('refuses to accept a bid on another driver’s request', async () => {
+    const client = mockTransaction([lockedBid]);
+    mockFetch.mockResolvedValueOnce(requestResponse('Open for bids', PROVIDER_ID));
+
+    const res = await request(buildApp())
+      .post(`/bids/${BID_ID}/accept`)
+      .set('Authorization', bearer(DRIVER_ID, 'driver'))
+      .send({});
+
+    expect(res.status).toBe(403);
+    expect(client.query.mock.calls.map((call) => call[0])).toContain('ROLLBACK');
+  });
+
+  it('lets a provider withdraw only as themselves', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [{ id: BID_ID, status: 'Withdrawn' }] });
+
+    const res = await request(buildApp())
+      .post(`/bids/${BID_ID}/withdraw`)
+      .set('Authorization', bearer(PROVIDER_ID, 'provider'))
+      .send({});
+
+    expect(res.status).toBe(200);
+    expect(mockQuery.mock.calls[0][1]).toEqual([BID_ID, PROVIDER_ID]);
   });
 });
