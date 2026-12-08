@@ -7,3 +7,8 @@ export function timeAgo(iso: string, now = Date.now()): string {
   if (hours < 24) return `${hours} h ago`;
   return `${Math.floor(hours / 24)} d ago`;
 }
+
+/** A distance with one decimal, e.g. "1.2 km". Empty when the distance is not known. */
+export function formatKm(km: number | null): string {
+  return km == null ? '' : `${km.toFixed(1)} km`;
+}
