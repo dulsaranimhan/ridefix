@@ -193,6 +193,11 @@ function AppShell() {
       to: '/requests',
       label: 'Jobs & Requests',
       icon: <ClipboardList size={19} />
+    },
+    {
+      to: '/providers',
+      label: 'Providers',
+      icon: <UsersRound size={19} />
     }
   ];
 
@@ -241,7 +246,6 @@ function AppShell() {
           FUTURE SPRINTS
         </div>
         <div className="rf-nav-pending">
-          <div><UsersRound size={17} /> Users & Providers</div>
           <div><MapPin size={17} /> Live Tracking</div>
           <div><ShieldCheck size={17} /> Payments & Disputes</div>
         </div>
