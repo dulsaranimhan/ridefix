@@ -91,6 +91,7 @@ export function ProfileScreen() {
 
       <Card>
         <Text style={styles.heading}>Recent jobs</Text>
+        {history.length === 0 && <Muted>No completed jobs yet.</Muted>}
         {history.map((job) => (
           <View key={job.id} style={styles.historyRow}>
             <Text style={styles.historyTitle}>{job.serviceType}</Text>
