@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, Text } from 'react-native';
 import { colors, fontFamily, fontSize, spacing } from '@ridefix/ui-tokens';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { RequestPhotos } from '../components/RequestPhotos';
@@ -103,6 +103,20 @@ export function ActiveJobScreen() {
     } finally {
       setUpdating(false);
     }
+  }
+
+  // Asks first for the changes that start or finish work. Cancel leaves the job as it is.
+  function confirmAndAdvance() {
+    if (!job) return;
+    const text = confirmText(job.status);
+    if (!text) {
+      void advanceJob();
+      return;
+    }
+    Alert.alert(text.title, text.message, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Confirm', onPress: () => void advanceJob() },
+    ]);
   }
 
   return (
