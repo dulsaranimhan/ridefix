@@ -7,6 +7,7 @@ import { Card, Muted, Screen } from '../components/Screen';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { useLocationShare } from '../lib/location-share';
 import { AVERAGE_SPEED_KMH, estimateTrip, type TripEstimate } from '../lib/eta';
+import { timeAgo } from '../lib/format';
 import { getProvider } from '../lib/provider-identity';
 import { requestApi, type Bid, type RideRequest } from '../lib/request-api';
 
@@ -285,7 +286,7 @@ export function JobsScreen() {
 
                 {!!item.vehicleDescription && <Muted>Vehicle: {item.vehicleDescription}</Muted>}
                 <Muted>Location: {item.locationAddress || 'Near you'}</Muted>
-                <Muted>Created: {new Date(item.createdAt).toLocaleString()}</Muted>
+                <Muted>Posted: {timeAgo(item.createdAt)}</Muted>
                 <RequestPhotos requestId={item.id} size={80} />
 
                 {openBid ? (
