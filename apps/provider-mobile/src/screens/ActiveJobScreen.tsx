@@ -9,6 +9,17 @@ import { useLocationShare } from '../lib/location-share';
 import { getProvider } from '../lib/provider-identity';
 import { requestApi, type RideRequest, type RequestStatus } from '../lib/request-api';
 
+/** Dialog text for the status changes that need a confirmation. Booked -> On the way needs none. */
+function confirmText(status: RequestStatus): { title: string; message: string } | null {
+  if (status === 'On the way') {
+    return { title: 'Start work now?', message: 'The job will be marked as In progress.' };
+  }
+  if (status === 'In progress') {
+    return { title: 'Mark this job complete?', message: 'This cannot be undone.' };
+  }
+  return null;
+}
+
 export function ActiveJobScreen() {
   const [job, setJob] = useState<RideRequest | null>(null);
   const [loading, setLoading] = useState(true);
