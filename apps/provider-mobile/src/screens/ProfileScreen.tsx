@@ -129,6 +129,13 @@ const styles = StyleSheet.create({
   },
   statValue: { color: colors.text, fontSize: fontSize.display, fontFamily: fontFamily.bold },
   statStars: { color: colors.primary, fontFamily: fontFamily.regular, fontSize: fontSize.body },
+  historyRow: {
+    gap: 2,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  historyTitle: { color: colors.text, fontSize: fontSize.body, fontFamily: fontFamily.bold },
   logoutButton: {
     borderWidth: 1.5,
     borderColor: colors.danger,
