@@ -172,7 +172,7 @@ export function ActiveJobScreen() {
                         ? 'Start work'
                         : 'Mark job complete'
                 }
-                onPress={() => void advanceJob()}
+                onPress={confirmAndAdvance}
                 disabled={updating}
               />
             )}
