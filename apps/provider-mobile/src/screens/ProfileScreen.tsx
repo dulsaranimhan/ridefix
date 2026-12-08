@@ -1,12 +1,32 @@
+import { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Card, Muted, Screen } from '../components/Screen';
 import { useAuth } from '../lib/auth';
 import { stars, useProviderRating } from '../lib/extras-api';
+import { requestApi, type RideRequest } from '../lib/request-api';
 import { colors, fontFamily, fontSize, radius, spacing } from '@ridefix/ui-tokens';
 
 export function ProfileScreen() {
   const { user, logout } = useAuth();
   const rating = useProviderRating(user?.id);
+  const [history, setHistory] = useState<RideRequest[]>([]);
+
+  // The provider's five newest completed jobs.
+  useEffect(() => {
+    if (!user?.id) return;
+    let active = true;
+    requestApi<{ requests: RideRequest[] }>(
+      `/requests/assigned?providerId=${encodeURIComponent(user.id)}`,
+    )
+      .then((result) => {
+        if (!active) return;
+        setHistory(result.requests.filter((job) => job.status === 'Completed').slice(0, 5));
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
 
   async function handleLogout() {
     Alert.alert('Logout', 'Are you sure you want to logout?', [
