@@ -551,7 +551,7 @@ function RequestsPage() {
         (filter === 'All' || request.status === filter)
       );
     });
-  }, [query, filter]);
+  }, [requests, query, filter]);
 
   const selectedRequest =
     requests.find(request => request.id === selectedId) ?? null;
