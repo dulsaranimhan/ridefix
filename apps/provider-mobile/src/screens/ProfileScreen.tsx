@@ -1,12 +1,13 @@
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Card, Muted, Screen } from '../components/Screen';
 import { useAuth } from '../lib/auth';
-import { stars, useProviderRating } from '../lib/extras-api';
+import { formatLkr, stars, useProviderEarnings, useProviderRating } from '../lib/extras-api';
 import { colors, fontFamily, fontSize, radius, spacing } from '@ridefix/ui-tokens';
 
 export function ProfileScreen() {
   const { user, logout } = useAuth();
   const rating = useProviderRating(user?.id);
+  const earnings = useProviderEarnings(user?.id);
 
   async function handleLogout() {
     Alert.alert('Logout', 'Are you sure you want to logout?', [
@@ -68,6 +69,24 @@ export function ProfileScreen() {
           <Muted>Jobs completed</Muted>
         </View>
       </View>
+
+      <Card>
+        <Text style={styles.heading}>Earnings (cash)</Text>
+        <View style={styles.earningsRow}>
+          <Muted>Total</Muted>
+          <Text style={styles.earningsValue}>{earnings ? formatLkr(earnings.total) : '–'}</Text>
+        </View>
+        <View style={styles.earningsRow}>
+          <Muted>This month</Muted>
+          <Text style={styles.earningsValue}>
+            {earnings ? formatLkr(earnings.thisMonth) : '–'}
+          </Text>
+        </View>
+        <View style={styles.earningsRow}>
+          <Muted>Jobs</Muted>
+          <Text style={styles.earningsValue}>{earnings ? earnings.count : '–'}</Text>
+        </View>
+      </Card>
 
       <Card>
         <Muted>
