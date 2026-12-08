@@ -1,13 +1,34 @@
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, fontFamily, fontSize, radius, spacing } from '@ridefix/ui-tokens';
 import { FadeIn } from './FadeIn';
 
-export function Screen({ title, children }: { title: string; children?: ReactNode }) {
+export function Screen({
+  title,
+  children,
+  refreshing = false,
+  onRefresh,
+}: {
+  title: string;
+  children?: ReactNode;
+  refreshing?: boolean;
+  onRefresh?: () => void;
+}) {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={
+          onRefresh ? (
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={colors.primary}
+            />
+          ) : undefined
+        }
+      >
         <Text style={styles.title}>{title}</Text>
         {children}
       </ScrollView>
