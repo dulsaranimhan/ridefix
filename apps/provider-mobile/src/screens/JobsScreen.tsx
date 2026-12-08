@@ -34,6 +34,7 @@ export function JobsScreen() {
   const [submittingBid, setSubmittingBid] = useState(false);
   const [myBids, setMyBids] = useState<Bid[]>([]);
   const [message, setMessage] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
   const share = useLocationShare();
   const { setOnline } = share;
   const here = share.lastSent;
@@ -121,6 +122,18 @@ export function JobsScreen() {
     };
   }, [available, loadJobsAndBids]);
 
+  const handleRefresh = async () => {
+    if (!available) return;
+    setRefreshing(true);
+    try {
+      await loadJobsAndBids();
+    } catch (error) {
+      setMessage(errorText(error, 'Could not load jobs.'));
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   const updateAvailability = async (value: boolean) => {
     if (saving) return;
     setSaving(true);
@@ -191,7 +204,7 @@ export function JobsScreen() {
   };
 
   return (
-    <Screen title="Jobs">
+    <Screen title="Jobs" refreshing={refreshing} onRefresh={() => void handleRefresh()}>
       {!!message && (
         <Text accessibilityRole="alert" style={styles.message}>
           {message}
