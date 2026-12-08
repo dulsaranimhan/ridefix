@@ -109,6 +109,8 @@ const styles = StyleSheet.create({
   },
   statValue: { color: colors.text, fontSize: fontSize.display, fontFamily: fontFamily.bold },
   statStars: { color: colors.primary, fontFamily: fontFamily.regular, fontSize: fontSize.body },
+  earningsRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  earningsValue: { color: colors.text, fontSize: fontSize.body, fontFamily: fontFamily.bold },
   logoutButton: {
     borderWidth: 1.5,
     borderColor: colors.danger,
