@@ -120,6 +120,9 @@ export function ActiveJobScreen() {
             <Text style={styles.darkBody}>{job.problemDescription}</Text>
             <Text style={styles.darkBody}>{job.locationAddress || 'Location not provided'}</Text>
           </Card>
+          {['Booked', 'On the way'].includes(job.status) && (
+            <PrimaryButton title="Navigate to driver" onPress={openDirections} />
+          )}
           <RequestPhotos requestId={job.id} />
           <Card>
             <Text style={styles.status}>
