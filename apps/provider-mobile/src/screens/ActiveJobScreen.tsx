@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text } from 'react-native';
+import { ActivityIndicator, Linking, StyleSheet, Text } from 'react-native';
 import { colors, fontFamily, fontSize, spacing } from '@ridefix/ui-tokens';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { RequestPhotos } from '../components/RequestPhotos';
@@ -92,6 +92,14 @@ export function ActiveJobScreen() {
     } finally {
       setUpdating(false);
     }
+  }
+
+  // Opens Google Maps with directions from the provider's position to the driver.
+  function openDirections() {
+    if (!job) return;
+    const destination = `${job.locationLatitude},${job.locationLongitude}`;
+    const url = `https://www.google.com/maps/dir/?api=1&destination=${destination}`;
+    Linking.openURL(url).catch(() => setMessage('Could not open maps.'));
   }
 
   return (
