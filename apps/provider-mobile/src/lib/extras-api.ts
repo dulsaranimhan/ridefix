@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { config } from '../config';
-import { getAuthToken, requestApi } from './request-api';
+import { getAuthToken, requestApi, type Bid } from './request-api';
 
 const apiBaseUrl = config.apiBaseUrl.replace(/\/+$/, '');
 
@@ -8,6 +8,12 @@ export interface ProviderRating {
   average: number | null;
   count: number;
   completedJobs: number;
+}
+
+export interface ProviderEarnings {
+  total: number;
+  thisMonth: number;
+  count: number;
 }
 
 export interface Review {
@@ -40,6 +46,25 @@ export function useProviderRating(providerId: string | null | undefined): Provid
     };
   }, [providerId]);
   return rating;
+}
+
+/** Adds up accepted bids: everything so far, and the ones created in the current month. */
+export function summariseEarnings(bids: Bid[], now = new Date()): ProviderEarnings {
+  let total = 0;
+  let thisMonth = 0;
+  for (const bid of bids) {
+    total += bid.priceLkr;
+    const created = new Date(bid.createdAt);
+    if (created.getFullYear() === now.getFullYear() && created.getMonth() === now.getMonth()) {
+      thisMonth += bid.priceLkr;
+    }
+  }
+  return { total, thisMonth, count: bids.length };
+}
+
+/** An amount as shown to the provider, e.g. LKR 12,500. */
+export function formatLkr(amount: number): string {
+  return `LKR ${amount.toLocaleString('en-LK')}`;
 }
 
 export async function getReview(requestId: string): Promise<Review | null> {
