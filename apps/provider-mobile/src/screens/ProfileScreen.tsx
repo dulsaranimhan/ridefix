@@ -90,6 +90,17 @@ export function ProfileScreen() {
       </View>
 
       <Card>
+        <Text style={styles.heading}>Recent jobs</Text>
+        {history.map((job) => (
+          <View key={job.id} style={styles.historyRow}>
+            <Text style={styles.historyTitle}>{job.serviceType}</Text>
+            <Muted>{job.locationAddress ?? 'Location not provided'}</Muted>
+            <Muted>{new Date(job.updatedAt).toLocaleDateString()}</Muted>
+          </View>
+        ))}
+      </Card>
+
+      <Card>
         <Muted>
           Drivers see your rating on every bid you send. Ratings come from drivers after a job is
           completed.
