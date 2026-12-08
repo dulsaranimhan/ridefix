@@ -67,6 +67,30 @@ export function formatLkr(amount: number): string {
   return `LKR ${amount.toLocaleString('en-LK')}`;
 }
 
+/** This provider's cash earnings from accepted bids. Reloads every minute. */
+export function useProviderEarnings(
+  providerId: string | null | undefined,
+): ProviderEarnings | null {
+  const [earnings, setEarnings] = useState<ProviderEarnings | null>(null);
+  useEffect(() => {
+    if (!providerId) return;
+    let active = true;
+    const load = () =>
+      requestApi<{ bids: Bid[] }>(
+        `/bids?providerId=${encodeURIComponent(providerId)}&status=Accepted`,
+      )
+        .then((result) => active && setEarnings(summariseEarnings(result.bids)))
+        .catch(() => undefined);
+    void load();
+    const timer = setInterval(() => void load(), 60_000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [providerId]);
+  return earnings;
+}
+
 export async function getReview(requestId: string): Promise<Review | null> {
   const { review } = await requestApi<{ review: Review | null }>(
     `/requests/${encodeURIComponent(requestId)}/review`,
