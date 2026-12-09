@@ -59,7 +59,12 @@ export function EditProfileScreen({ onBack }: { onBack: () => void }) {
     <FlowScreen title="Personal Details" subtitle={user?.email} onBack={onBack}>
       <Card style={styles.card}>
         <Text style={styles.heading}>Your details</Text>
-        <TextField label="Full name" value={fullName} onChangeText={setFullName} placeholder="Kasun Perera" />
+        <TextField
+          label="Full name"
+          value={fullName}
+          onChangeText={setFullName}
+          placeholder="Kasun Perera"
+        />
         <TextField
           label="Phone (optional)"
           value={phone}

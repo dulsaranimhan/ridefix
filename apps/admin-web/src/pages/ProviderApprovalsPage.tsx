@@ -79,11 +79,18 @@ export function ProviderApprovalsPage() {
       <div className="rf-heading">
         <div>
           <h1>Provider approvals</h1>
-          <p>Garages and service providers send their business details from the Provider app. Check and approve them here.</p>
+          <p>
+            Garages and service providers send their business details from the Provider app. Check
+            and approve them here.
+          </p>
         </div>
       </div>
 
-      {error && <div className="rf-admin-error" role="alert">{error}</div>}
+      {error && (
+        <div className="rf-admin-error" role="alert">
+          {error}
+        </div>
+      )}
 
       <section className="rf-panel">
         <div className="rf-panel-head">

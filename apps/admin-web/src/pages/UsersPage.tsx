@@ -95,7 +95,9 @@ export function UsersPage() {
 
       <div className="rf-stat-grid rf-stat-grid-2">
         <div className="rf-stat">
-          <div className="rf-stat-icon blue"><UsersRound /></div>
+          <div className="rf-stat-icon blue">
+            <UsersRound />
+          </div>
           <div>
             <div className="rf-stat-title">Users shown</div>
             <div className="rf-stat-value">{users.length}</div>
@@ -103,7 +105,9 @@ export function UsersPage() {
           </div>
         </div>
         <div className="rf-stat">
-          <div className="rf-stat-icon orange"><Ban /></div>
+          <div className="rf-stat-icon orange">
+            <Ban />
+          </div>
           <div>
             <div className="rf-stat-title">Blocked</div>
             <div className="rf-stat-value">{blockedCount}</div>
@@ -112,7 +116,11 @@ export function UsersPage() {
         </div>
       </div>
 
-      {error && <div className="rf-admin-error" role="alert">{error}</div>}
+      {error && (
+        <div className="rf-admin-error" role="alert">
+          {error}
+        </div>
+      )}
 
       <section className="rf-panel">
         <div className="rf-panel-head">
@@ -134,7 +142,11 @@ export function UsersPage() {
           </label>
           <label className="rf-select-wrapper">
             <SlidersHorizontal size={16} />
-            <select value={role} onChange={(event) => setRole(event.target.value as 'all' | Role)} aria-label="Role">
+            <select
+              value={role}
+              onChange={(event) => setRole(event.target.value as 'all' | Role)}
+              aria-label="Role"
+            >
               <option value="all">All roles</option>
               <option value="driver">Drivers</option>
               <option value="provider">Providers</option>
@@ -210,7 +222,9 @@ export function UsersPage() {
           </table>
         </div>
 
-        {!loading && !error && users.length === 0 && <div className="rf-empty">No users match these filters.</div>}
+        {!loading && !error && users.length === 0 && (
+          <div className="rf-empty">No users match these filters.</div>
+        )}
       </section>
     </>
   );
