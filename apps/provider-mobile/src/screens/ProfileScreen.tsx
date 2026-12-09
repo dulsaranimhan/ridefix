@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Card, Muted, Screen } from '../components/Screen';
 import { useAuth } from '../lib/auth';
-import { stars, useProviderRating } from '../lib/extras-api';
+import { formatLkr, stars, useProviderEarnings, useProviderRating } from '../lib/extras-api';
 import { requestApi, type RideRequest } from '../lib/request-api';
 import { colors, fontFamily, fontSize, radius, spacing } from '@ridefix/ui-tokens';
 
 export function ProfileScreen() {
   const { user, logout } = useAuth();
   const rating = useProviderRating(user?.id);
+  const earnings = useProviderEarnings(user?.id);
   const [history, setHistory] = useState<RideRequest[]>([]);
 
   // The provider's five newest completed jobs.
@@ -102,6 +103,24 @@ export function ProfileScreen() {
       </Card>
 
       <Card>
+        <Text style={styles.heading}>Earnings (cash)</Text>
+        <View style={styles.earningsRow}>
+          <Muted>Total</Muted>
+          <Text style={styles.earningsValue}>{earnings ? formatLkr(earnings.total) : '–'}</Text>
+        </View>
+        <View style={styles.earningsRow}>
+          <Muted>This month</Muted>
+          <Text style={styles.earningsValue}>
+            {earnings ? formatLkr(earnings.thisMonth) : '–'}
+          </Text>
+        </View>
+        <View style={styles.earningsRow}>
+          <Muted>Jobs</Muted>
+          <Text style={styles.earningsValue}>{earnings ? earnings.count : '–'}</Text>
+        </View>
+      </Card>
+
+      <Card>
         <Muted>
           Drivers see your rating on every bid you send. Ratings come from drivers after a job is
           completed.
@@ -148,6 +167,8 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
   },
   historyTitle: { color: colors.text, fontSize: fontSize.body, fontFamily: fontFamily.bold },
+  earningsRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  earningsValue: { color: colors.text, fontSize: fontSize.body, fontFamily: fontFamily.bold },
   logoutButton: {
     borderWidth: 1.5,
     borderColor: colors.danger,
