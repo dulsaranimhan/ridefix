@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text } from 'react-native';
+import { ActivityIndicator, Linking, StyleSheet, Text } from 'react-native';
 import { colors, fontFamily, fontSize, spacing } from '@ridefix/ui-tokens';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { RequestPhotos } from '../components/RequestPhotos';
@@ -94,6 +94,14 @@ export function ActiveJobScreen() {
     }
   }
 
+  // Opens Google Maps with directions from the provider's position to the driver.
+  function openDirections() {
+    if (!job) return;
+    const destination = `${job.locationLatitude},${job.locationLongitude}`;
+    const url = `https://www.google.com/maps/dir/?api=1&destination=${destination}`;
+    Linking.openURL(url).catch(() => setMessage('Could not open maps.'));
+  }
+
   return (
     <Screen title="Active job">
       {loading && <ActivityIndicator color={colors.primary} />}
@@ -112,6 +120,9 @@ export function ActiveJobScreen() {
             <Text style={styles.darkBody}>{job.problemDescription}</Text>
             <Text style={styles.darkBody}>{job.locationAddress || 'Location not provided'}</Text>
           </Card>
+          {['Booked', 'On the way'].includes(job.status) && (
+            <PrimaryButton title="Navigate to driver" onPress={openDirections} />
+          )}
           <RequestPhotos requestId={job.id} />
           <Card>
             <Text style={styles.status}>
