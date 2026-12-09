@@ -20,6 +20,7 @@ type Bid = {
   price: number;
   eta: number;
   receivedAt: string;
+  receivedAtIso: string;
   status: BidStatus;
   providerId: string;
   note: string | null;
@@ -59,7 +60,7 @@ function mapData(apiRequests: ApiRequest[], apiBids: ApiBid[]): ServiceRequest[]
   const bidsByRequest = new Map<string, Bid[]>();
   for (const bid of apiBids) {
     const bids = bidsByRequest.get(bid.requestId) ?? [];
-    bids.push({ id: bid.id, provider: bid.providerName, providerId: bid.providerId, price: Number(bid.priceLkr), eta: bid.etaMinutes, receivedAt: formatDate(bid.createdAt), status: bid.status, note: bid.note });
+    bids.push({ id: bid.id, provider: bid.providerName, providerId: bid.providerId, price: Number(bid.priceLkr), eta: bid.etaMinutes, receivedAt: formatDate(bid.createdAt), receivedAtIso: bid.createdAt, status: bid.status, note: bid.note });
     bidsByRequest.set(bid.requestId, bids);
   }
   return apiRequests.map((request) => ({
@@ -192,6 +193,11 @@ function AppShell() {
       to: '/requests',
       label: 'Jobs & Requests',
       icon: <ClipboardList size={19} />
+    },
+    {
+      to: '/providers',
+      label: 'Providers',
+      icon: <UsersRound size={19} />
     }
   ];
 
@@ -240,7 +246,6 @@ function AppShell() {
           FUTURE SPRINTS
         </div>
         <div className="rf-nav-pending">
-          <div><UsersRound size={17} /> Users & Providers</div>
           <div><MapPin size={17} /> Live Tracking</div>
           <div><ShieldCheck size={17} /> Payments & Disputes</div>
         </div>
@@ -284,6 +289,7 @@ function AppShell() {
           <Routes>
             <Route path="/" element={<DashboardPage />} />
             <Route path="/requests" element={<RequestsPage />} />
+            <Route path="/providers" element={<ProvidersPage />} />
             <Route path="/bookings" element={<RequestsPage />} />
             <Route path="*" element={<DashboardPage />} />
           </Routes>
@@ -518,6 +524,116 @@ function DashboardPage() {
           </button>
         </section>
       </div>
+    </>
+  );
+}
+
+type ProviderSummary = {
+  providerId: string;
+  name: string;
+  totalBids: number;
+  acceptedBids: number;
+  avgPrice: number;
+  lastBidAt: string;
+};
+
+function ProvidersPage() {
+  const { requests, onlineProviders, loading, error } = useAdminData();
+
+  // One row per provider, built from every bid on every request (same Map pattern as mapData).
+  const providers = useMemo(() => {
+    const byProvider = new Map<string, ProviderSummary & { totalPrice: number }>();
+    for (const request of requests) {
+      for (const bid of request.bids) {
+        const row = byProvider.get(bid.providerId) ?? {
+          providerId: bid.providerId,
+          name: bid.provider,
+          totalBids: 0,
+          acceptedBids: 0,
+          avgPrice: 0,
+          lastBidAt: bid.receivedAtIso,
+          totalPrice: 0
+        };
+        row.totalBids += 1;
+        if (bid.status === 'Accepted') row.acceptedBids += 1;
+        row.totalPrice += bid.price;
+        // ISO dates sort correctly as text, so the larger string is the newer bid.
+        if (bid.receivedAtIso > row.lastBidAt) row.lastBidAt = bid.receivedAtIso;
+        byProvider.set(bid.providerId, row);
+      }
+    }
+
+    return [...byProvider.values()]
+      .map(({ totalPrice, ...row }): ProviderSummary => ({ ...row, avgPrice: totalPrice / row.totalBids }))
+      .sort((a, b) => b.acceptedBids - a.acceptedBids || b.totalBids - a.totalBids || a.name.localeCompare(b.name));
+  }, [requests]);
+
+  return (
+    <>
+      <PageHeading
+        title="Providers"
+        subtitle="Every provider who has bid on a request, with how often drivers chose them."
+      />
+
+      <div className="rf-stat-grid rf-stat-grid-2">
+        <StatCard
+          title="Providers with bids"
+          value={providers.length}
+          icon={<UsersRound />}
+          tone="blue"
+          note="At least one bid placed"
+        />
+        <StatCard
+          title="Online now"
+          value={onlineProviders ?? '–'}
+          icon={<Activity />}
+          tone="green"
+          note={onlineProviders === null ? 'Matching Service not reachable' : 'Available for jobs now'}
+        />
+      </div>
+      {error && <div className="rf-admin-error" role="alert">{error}</div>}
+      {loading && <div className="rf-admin-loading">Loading providers and bids…</div>}
+
+      <section className="rf-panel">
+        <div className="rf-panel-head">
+          <div>
+            <h2>Provider performance</h2>
+            <p>Sorted by accepted bids. Win rate = accepted bids ÷ total bids.</p>
+          </div>
+        </div>
+
+        <div className="rf-table-scroll">
+          <table className="rf-table rf-provider-table">
+            <thead>
+              <tr>
+                <th>Provider</th>
+                <th className="rf-num">Total bids</th>
+                <th className="rf-num">Accepted</th>
+                <th className="rf-num">Win rate</th>
+                <th className="rf-num">Avg price</th>
+              </tr>
+            </thead>
+            <tbody>
+              {providers.map(provider => (
+                <tr key={provider.providerId}>
+                  <td>
+                    <strong>{provider.name}</strong>
+                    <span className="rf-cell-sub">Last bid {formatDate(provider.lastBidAt)}</span>
+                  </td>
+                  <td className="rf-num">{provider.totalBids}</td>
+                  <td className="rf-num">{provider.acceptedBids}</td>
+                  <td className="rf-num">{((provider.acceptedBids / provider.totalBids) * 100).toFixed(0)}%</td>
+                  <td className="rf-num">{money(Math.round(provider.avgPrice))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {!loading && !error && providers.length === 0 && (
+          <div className="rf-empty">No provider bids yet.</div>
+        )}
+      </section>
     </>
   );
 }
