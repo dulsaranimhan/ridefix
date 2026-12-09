@@ -253,7 +253,7 @@ export function TextField({
   placeholder?: string;
   multiline?: boolean;
   autoCapitalize?: 'none' | 'characters' | 'sentences';
-  keyboardType?: 'default' | 'decimal-pad' | 'email-address' | 'numbers-and-punctuation';
+  keyboardType?: 'default' | 'decimal-pad' | 'email-address' | 'numbers-and-punctuation' | 'phone-pad';
   secureTextEntry?: boolean;
 }) {
   return (
