@@ -122,6 +122,7 @@ export function NotificationsScreen() {
   const [notices, setNotices] = useState<Notice[]>([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -134,6 +135,12 @@ export function NotificationsScreen() {
     }
   }, []);
 
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await refresh();
+    setRefreshing(false);
+  };
+
   useEffect(() => {
     void refresh();
     const timer = setInterval(() => void refresh(), REFRESH_MS);
@@ -141,7 +148,7 @@ export function NotificationsScreen() {
   }, [refresh]);
 
   return (
-    <Screen title="Notifications">
+    <Screen title="Notifications" refreshing={refreshing} onRefresh={() => void handleRefresh()}>
       {loading && <ActivityIndicator color={colors.primary} />}
       {!loading && notices.length === 0 && !message && (
         <Card>
