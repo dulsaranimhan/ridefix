@@ -5,7 +5,7 @@ import { NavLink, Route, Routes, useNavigate } from 'react-router';
 import { AdminAuthProvider, useAdminAuth } from './auth';
 import {
   Activity, ArrowRight, Bell, CarFront, CheckCircle2,
-  ChevronRight, ClipboardList, Clock3,
+  ChevronRight, ClipboardList, Clock3, Download,
   LayoutDashboard, MapPin, Menu,
   Search, ShieldCheck, SlidersHorizontal, UsersRound,
   Wrench, X
@@ -551,7 +551,40 @@ function RequestsPage() {
         (filter === 'All' || request.status === filter)
       );
     });
-  }, [query, filter]);
+  }, [requests, query, filter]);
+
+  // Download the requests shown in the table (after search and status filter) as a CSV file.
+  function exportCsv() {
+    // Quote every cell so commas and line breaks stay inside it, and double any quote ("" in CSV).
+    // Prefix values starting with = + - @ with ' so spreadsheets treat them as text, not formulas.
+    const cell = (value: string | number) => {
+      let text = String(value);
+      if (/^[=+\-@]/.test(text)) text = `'${text}`;
+      return `"${text.replace(/"/g, '""')}"`;
+    };
+
+    const header = ['ID', 'Customer', 'Service', 'Vehicle', 'Location', 'Status', 'Bids', 'Created'];
+    const rows = filtered.map(request => [
+      request.id,
+      request.customer,
+      request.service,
+      request.vehicle,
+      request.location,
+      request.status,
+      request.bids.length,
+      request.createdAtIso
+    ]);
+    const csv = [header, ...rows].map(row => row.map(cell).join(',')).join('\n');
+
+    // The byte order mark (\ufeff) tells Excel the file is UTF-8.
+    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'ridefix-requests.csv';
+    link.click();
+    URL.revokeObjectURL(url);
+  }
 
   const selectedRequest =
     requests.find(request => request.id === selectedId) ?? null;
@@ -647,6 +680,16 @@ function RequestsPage() {
                 <option value="Disputed">Disputed</option>
               </select>
             </label>
+
+            <button
+              type="button"
+              className="rf-export-button"
+              onClick={exportCsv}
+              disabled={filtered.length === 0}
+              title={filtered.length === 0 ? 'No requests to export' : 'Download the requests shown below'}
+            >
+              <Download size={16} /> Export CSV
+            </button>
           </div>
 
           <div className="rf-table-scroll">

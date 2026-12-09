@@ -547,6 +547,37 @@ button:disabled { cursor: not-allowed; opacity: .5; }
   color: #FFFFFF;
 }
 
+.rf-export-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--rf-orange);
+  border-radius: 8px;
+  background: var(--rf-orange-soft);
+  color: var(--rf-orange);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rf-export-button:hover:not(:disabled) {
+  background: var(--rf-orange);
+  color: var(--rf-ink);
+}
+
+.rf-export-button:focus-visible {
+  outline: 2px solid var(--rf-orange);
+  outline-offset: 2px;
+}
+
+.rf-export-button:disabled {
+  border-color: var(--rf-border);
+  background: transparent;
+  color: var(--rf-muted);
+  cursor: not-allowed;
+}
+
 .rf-select-wrapper select, .rf-small-select {
   background: transparent;
   color-scheme: dark;
