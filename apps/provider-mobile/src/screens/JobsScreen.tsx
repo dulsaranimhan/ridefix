@@ -6,12 +6,7 @@ import { RequestPhotos } from '../components/RequestPhotos';
 import { Card, Muted, Screen } from '../components/Screen';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { useLocationShare } from '../lib/location-share';
-import {
-  AVERAGE_SPEED_KMH,
-  estimateTrip,
-  straightLineKm,
-  type TripEstimate,
-} from '../lib/eta';
+import { AVERAGE_SPEED_KMH, estimateTrip, straightLineKm, type TripEstimate } from '../lib/eta';
 import { formatKm, timeAgo } from '../lib/format';
 import { getProvider } from '../lib/provider-identity';
 import { requestApi, type Bid, type RideRequest } from '../lib/request-api';

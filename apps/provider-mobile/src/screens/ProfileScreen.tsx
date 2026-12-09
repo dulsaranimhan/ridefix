@@ -110,9 +110,7 @@ export function ProfileScreen() {
         </View>
         <View style={styles.earningsRow}>
           <Muted>This month</Muted>
-          <Text style={styles.earningsValue}>
-            {earnings ? formatLkr(earnings.thisMonth) : '–'}
-          </Text>
+          <Text style={styles.earningsValue}>{earnings ? formatLkr(earnings.thisMonth) : '–'}</Text>
         </View>
         <View style={styles.earningsRow}>
           <Muted>Jobs</Muted>
