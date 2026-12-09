@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, StyleSheet, Text } from 'react-native';
+import { ActivityIndicator, Alert, Linking, StyleSheet, Text } from 'react-native';
 import { colors, fontFamily, fontSize, spacing } from '@ridefix/ui-tokens';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { RequestPhotos } from '../components/RequestPhotos';
@@ -8,6 +8,17 @@ import { getReview, stars, type Review } from '../lib/extras-api';
 import { useLocationShare } from '../lib/location-share';
 import { getProvider } from '../lib/provider-identity';
 import { requestApi, type RideRequest, type RequestStatus } from '../lib/request-api';
+
+/** Dialog text for the status changes that need a confirmation. Booked -> On the way needs none. */
+function confirmText(status: RequestStatus): { title: string; message: string } | null {
+  if (status === 'On the way') {
+    return { title: 'Start work now?', message: 'The job will be marked as In progress.' };
+  }
+  if (status === 'In progress') {
+    return { title: 'Mark this job complete?', message: 'This cannot be undone.' };
+  }
+  return null;
+}
 
 export function ActiveJobScreen() {
   const [job, setJob] = useState<RideRequest | null>(null);
@@ -102,6 +113,20 @@ export function ActiveJobScreen() {
     Linking.openURL(url).catch(() => setMessage('Could not open maps.'));
   }
 
+  // Asks first for the changes that start or finish work. Cancel leaves the job as it is.
+  function confirmAndAdvance() {
+    if (!job) return;
+    const text = confirmText(job.status);
+    if (!text) {
+      void advanceJob();
+      return;
+    }
+    Alert.alert(text.title, text.message, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Confirm', onPress: () => void advanceJob() },
+    ]);
+  }
+
   return (
     <Screen title="Active job">
       {loading && <ActivityIndicator color={colors.primary} />}
@@ -158,7 +183,7 @@ export function ActiveJobScreen() {
                         ? 'Start work'
                         : 'Mark job complete'
                 }
-                onPress={() => void advanceJob()}
+                onPress={confirmAndAdvance}
                 disabled={updating}
               />
             )}
