@@ -6,7 +6,13 @@ import { RequestPhotos } from '../components/RequestPhotos';
 import { Card, Muted, Screen } from '../components/Screen';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { useLocationShare } from '../lib/location-share';
-import { AVERAGE_SPEED_KMH, estimateTrip, type TripEstimate } from '../lib/eta';
+import {
+  AVERAGE_SPEED_KMH,
+  estimateTrip,
+  straightLineKm,
+  type TripEstimate,
+} from '../lib/eta';
+import { formatKm, timeAgo } from '../lib/format';
 import { getProvider } from '../lib/provider-identity';
 import { requestApi, type Bid, type RideRequest } from '../lib/request-api';
 
@@ -287,6 +293,12 @@ export function JobsScreen() {
             const openBid = myBids.find(
               (bid) => bid.requestId === item.id && bid.status === 'Submitted',
             );
+            // Straight-line distance from the provider's last shared location, when known.
+            const distance = here
+              ? formatKm(
+                  straightLineKm(here, { lat: item.locationLatitude, lng: item.locationLongitude }),
+                )
+              : '';
             return (
               <Card key={item.id}>
                 <View style={styles.jobHeader}>
@@ -298,7 +310,8 @@ export function JobsScreen() {
 
                 {!!item.vehicleDescription && <Muted>Vehicle: {item.vehicleDescription}</Muted>}
                 <Muted>Location: {item.locationAddress || 'Near you'}</Muted>
-                <Muted>Created: {new Date(item.createdAt).toLocaleString()}</Muted>
+                <Muted>Posted: {timeAgo(item.createdAt)}</Muted>
+                {!!distance && <Muted>Distance: {distance} away</Muted>}
                 <RequestPhotos requestId={item.id} size={80} />
 
                 {openBid ? (
