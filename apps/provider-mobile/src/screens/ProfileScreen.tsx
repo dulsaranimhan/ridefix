@@ -2,15 +2,19 @@ import { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Card, Muted, Screen } from '../components/Screen';
 import { useAuth } from '../lib/auth';
+import { APPROVAL_LABEL, useBusinessProfile } from '../lib/business-profile';
 import { formatLkr, stars, useProviderEarnings, useProviderRating } from '../lib/extras-api';
 import { requestApi, type RideRequest } from '../lib/request-api';
 import { colors, fontFamily, fontSize, radius, spacing } from '@ridefix/ui-tokens';
+import { EditProfileScreen } from './EditProfileScreen';
 
 export function ProfileScreen() {
   const { user, logout } = useAuth();
   const rating = useProviderRating(user?.id);
   const earnings = useProviderEarnings(user?.id);
   const [history, setHistory] = useState<RideRequest[]>([]);
+  const business = useBusinessProfile(user?.id);
+  const [editing, setEditing] = useState(false);
 
   // The provider's five newest completed jobs.
   useEffect(() => {
@@ -51,6 +55,18 @@ export function ProfileScreen() {
 
   const initial = (user?.fullName || user?.email || '?').trim().charAt(0).toUpperCase();
 
+  if (editing) {
+    return (
+      <EditProfileScreen
+        profile={business.profile}
+        onSaved={business.setProfile}
+        onBack={() => setEditing(false)}
+      />
+    );
+  }
+
+  const approval = business.profile?.approvalStatus;
+
   return (
     <Screen title="Profile">
       <Card>
@@ -66,6 +82,39 @@ export function ProfileScreen() {
             ) : null}
           </View>
         </View>
+      </Card>
+
+      <Card>
+        <View style={styles.businessHead}>
+          <Text style={styles.heading}>Business details</Text>
+          <Pressable accessibilityRole="button" onPress={() => setEditing(true)}>
+            <Text style={styles.editLink}>{business.profile ? 'Edit' : 'Add'}</Text>
+          </Pressable>
+        </View>
+        {!business.loaded ? (
+          <Muted>Loading…</Muted>
+        ) : business.profile ? (
+          <>
+            <Text style={styles.historyTitle}>{business.profile.businessName}</Text>
+            <Muted>{business.profile.phone}</Muted>
+            {business.profile.address ? <Muted>{business.profile.address}</Muted> : null}
+            <Muted>{business.profile.services.join(' • ')}</Muted>
+            <Text
+              style={[
+                styles.approval,
+                approval === 'approved' && styles.approvalOk,
+                approval === 'rejected' && styles.approvalBad,
+              ]}
+            >
+              {approval ? APPROVAL_LABEL[approval] : ''}
+            </Text>
+          </>
+        ) : (
+          <Muted>
+            Add your business name, phone and the services you offer so RideFix can approve your
+            account.
+          </Muted>
+        )}
       </Card>
 
       <View style={styles.stats}>
@@ -174,5 +223,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     alignItems: 'center',
   },
+  businessHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  editLink: { color: colors.primary, fontSize: fontSize.body, fontFamily: fontFamily.bold },
+  approval: { color: colors.primary, fontSize: fontSize.caption + 1, fontFamily: fontFamily.bold },
+  approvalOk: { color: colors.success },
+  approvalBad: { color: colors.danger },
   logoutText: { color: colors.danger, fontSize: fontSize.body, fontFamily: fontFamily.bold },
 });

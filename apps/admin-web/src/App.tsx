@@ -3,45 +3,20 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { NavLink, Route, Routes, useNavigate } from 'react-router';
 import { AdminAuthProvider, useAdminAuth } from './auth';
+import { ProviderApprovalsPage } from './pages/ProviderApprovalsPage';
+import { UsersPage } from './pages/UsersPage';
 import {
-  Activity, ArrowRight, Bell, CarFront, CheckCircle2,
+  bidCount, formatDate, mapData, money, summarizeProviders,
+  type ApiBid, type ApiRequest, type BidStatus, type RequestStatus, type ServiceRequest
+} from './lib/admin-data';
+import {
+  Activity, ArrowRight, BadgeCheck, Bell, CarFront, CheckCircle2,
   ChevronRight, ClipboardList, Clock3, Download,
   LayoutDashboard, MapPin, Menu,
-  RefreshCw, Search, ShieldCheck, SlidersHorizontal, UsersRound,
+  RefreshCw, Search, ShieldCheck, SlidersHorizontal, UserCog, UsersRound,
   Wrench, X
 } from 'lucide-react';
 
-type RequestStatus = 'Created' | 'Matching' | 'Open for bids' | 'Awaiting payment' | 'Booked' | 'On the way' | 'In progress' | 'Completed' | 'Cancelled' | 'Expired' | 'Disputed';
-type BidStatus = 'Submitted' | 'Accepted' | 'Rejected' | 'Expired' | 'Withdrawn';
-
-type Bid = {
-  id: string;
-  provider: string;
-  price: number;
-  eta: number;
-  receivedAt: string;
-  receivedAtIso: string;
-  status: BidStatus;
-  providerId: string;
-  note: string | null;
-};
-
-type ServiceRequest = {
-  id: string;
-  customer: string;
-  service: string;
-  vehicle: string;
-  location: string;
-  description: string;
-  createdAt: string;
-  createdAtIso: string;
-  status: RequestStatus;
-  bids: Bid[];
-  driverId: string;
-};
-
-type ApiRequest = { id: string; driverId: string; providerId: string | null; vehicleId: string | null; vehicleDescription: string | null; serviceType: string; problemDescription: string; locationLatitude: number; locationLongitude: number; locationAddress: string | null; status: RequestStatus; createdAt: string; updatedAt: string };
-type ApiBid = { id: string; requestId: string; providerId: string; providerName: string; priceLkr: number; etaMinutes: number; note: string | null; status: BidStatus; createdAt: string };
 const BID_STATUSES: BidStatus[] = ['Submitted', 'Accepted', 'Rejected', 'Expired', 'Withdrawn'];
 type AdminData = {
   requests: ServiceRequest[];
@@ -60,32 +35,6 @@ function useAdminData() {
   const value = useContext(AdminDataContext);
   if (!value) throw new Error('AdminDataProvider is missing');
   return value;
-}
-
-function formatDate(value: string) {
-  return new Date(value).toLocaleString();
-}
-
-function mapData(apiRequests: ApiRequest[], apiBids: ApiBid[]): ServiceRequest[] {
-  const bidsByRequest = new Map<string, Bid[]>();
-  for (const bid of apiBids) {
-    const bids = bidsByRequest.get(bid.requestId) ?? [];
-    bids.push({ id: bid.id, provider: bid.providerName, providerId: bid.providerId, price: Number(bid.priceLkr), eta: bid.etaMinutes, receivedAt: formatDate(bid.createdAt), receivedAtIso: bid.createdAt, status: bid.status, note: bid.note });
-    bidsByRequest.set(bid.requestId, bids);
-  }
-  return apiRequests.map((request) => ({
-    id: request.id,
-    customer: request.driverId,
-    driverId: request.driverId,
-    service: request.serviceType,
-    vehicle: request.vehicleDescription || request.vehicleId || 'Not provided',
-    location: request.locationAddress || `${request.locationLatitude.toFixed(4)}, ${request.locationLongitude.toFixed(4)}`,
-    description: request.problemDescription,
-    createdAt: formatDate(request.createdAt),
-    createdAtIso: request.createdAt,
-    status: request.status,
-    bids: bidsByRequest.get(request.id) ?? [],
-  }));
 }
 
 function AdminDataProvider({ children }: { children: ReactNode }) {
@@ -136,26 +85,23 @@ function AdminDataProvider({ children }: { children: ReactNode }) {
   return <AdminDataContext.Provider value={value}>{children}</AdminDataContext.Provider>;
 }
 
-const money = (value: number) =>
-  `LKR ${value.toLocaleString('en-LK')}`;
-
-function bidCount(requests: ServiceRequest[]) { return requests.reduce((total, request) => total + request.bids.length, 0); }
+// One colour group per status, shared by the status badges and the dashboard status bars.
+function statusTone(value: RequestStatus | BidStatus) {
+  return value === 'Accepted' || value === 'Booked'
+    ? 'success'
+    : value === 'Open for bids' || value === 'Submitted' || value === 'Awaiting payment'
+      ? 'purple'
+      : value === 'Cancelled' || value === 'Rejected'
+        ? 'danger'
+        : 'neutral';
+}
 
 function Status({
   value
 }: {
   value: RequestStatus | BidStatus;
 }) {
-  const color =
-    value === 'Accepted' || value === 'Booked'
-      ? 'success'
-      : value === 'Open for bids' || value === 'Submitted' || value === 'Awaiting payment'
-        ? 'purple'
-        : value === 'Cancelled' || value === 'Rejected'
-          ? 'danger'
-          : 'neutral';
-
-  return <span className={`rf-status ${color}`}>{value}</span>;
+  return <span className={`rf-status ${statusTone(value)}`}>{value}</span>;
 }
 
 function StatCard({
@@ -217,6 +163,16 @@ function AppShell() {
       to: '/providers',
       label: 'Providers',
       icon: <UsersRound size={19} />
+    },
+    {
+      to: '/provider-approvals',
+      label: 'Provider approvals',
+      icon: <BadgeCheck size={19} />
+    },
+    {
+      to: '/users',
+      label: 'Users',
+      icon: <UserCog size={19} />
     }
   ];
 
@@ -319,6 +275,8 @@ function AppShell() {
             <Route path="/" element={<DashboardPage />} />
             <Route path="/requests" element={<RequestsPage />} />
             <Route path="/providers" element={<ProvidersPage />} />
+            <Route path="/provider-approvals" element={<ProviderApprovalsPage />} />
+            <Route path="/users" element={<UsersPage />} />
             <Route path="/bookings" element={<RequestsPage />} />
             <Route path="*" element={<DashboardPage />} />
           </Routes>
@@ -344,6 +302,17 @@ function DashboardPage() {
   const today = new Date().toDateString();
   const requestsToday = requests.filter(request => new Date(request.createdAtIso).toDateString() === today).length;
   const activeJobs = requests.filter(request => ACTIVE_JOB_STATUSES.includes(request.status)).length;
+
+  // How many requests are in each status. Statuses with no requests are left out; biggest first.
+  const statusCounts = useMemo(() => {
+    const counts = new Map<RequestStatus, number>();
+    for (const request of requests) {
+      counts.set(request.status, (counts.get(request.status) ?? 0) + 1);
+    }
+    return [...counts.entries()]
+      .map(([status, count]) => ({ status, count }))
+      .sort((a, b) => b.count - a.count || a.status.localeCompare(b.status));
+  }, [requests]);
 
   return (
     <>
@@ -495,40 +464,29 @@ function DashboardPage() {
         <section className="rf-panel rf-summary-panel">
           <div className="rf-panel-head">
             <div>
-              <h2>Request Progress</h2>
-              <p>Current MVP status distribution</p>
+              <h2>Requests by status</h2>
+              <p>Share of all {requests.length} requests in each status</p>
             </div>
           </div>
 
-          {([
-            ['Created', 'Created'],
-            ['Open for bids', 'Open for bids'],
-            ['Booked', 'Booked'],
-            ['Cancelled', 'Cancelled']
-          ] as [RequestStatus, string][]).map(([status, label]) => {
-            const count = requests.filter(
-              request => request.status === status
-            ).length;
-
-            return (
-              <div className="rf-progress-item" key={status}>
-                <div className="rf-progress-label">
-                  <span>{label}</span>
-                  <strong>{count}</strong>
-                </div>
-                <div className="rf-progress-track">
-                  <div
-                    className={`rf-progress-bar ${
-                      status === 'Booked' ? 'is-selected' : ''
-                    }`}
-                    style={{
-                      width: `${requests.length ? (count / requests.length) * 100 : 0}%`
-                    }}
-                  />
-                </div>
+          {statusCounts.map(({ status, count }) => (
+            <div className="rf-progress-item" key={status}>
+              <div className="rf-progress-label">
+                <span>{status}</span>
+                <strong>{count}</strong>
               </div>
-            );
-          })}
+              <div className="rf-progress-track">
+                <div
+                  className={`rf-progress-bar ${statusTone(status)}`}
+                  style={{ width: `${(count / requests.length) * 100}%` }}
+                />
+              </div>
+            </div>
+          ))}
+
+          {!loading && !error && statusCounts.length === 0 && (
+            <div className="rf-empty">No requests yet.</div>
+          )}
         </section>
 
         <section className="rf-panel rf-summary-panel">
@@ -557,45 +515,10 @@ function DashboardPage() {
   );
 }
 
-type ProviderSummary = {
-  providerId: string;
-  name: string;
-  totalBids: number;
-  acceptedBids: number;
-  avgPrice: number;
-  lastBidAt: string;
-};
-
 function ProvidersPage() {
   const { requests, onlineProviders, loading, error } = useAdminData();
 
-  // One row per provider, built from every bid on every request (same Map pattern as mapData).
-  const providers = useMemo(() => {
-    const byProvider = new Map<string, ProviderSummary & { totalPrice: number }>();
-    for (const request of requests) {
-      for (const bid of request.bids) {
-        const row = byProvider.get(bid.providerId) ?? {
-          providerId: bid.providerId,
-          name: bid.provider,
-          totalBids: 0,
-          acceptedBids: 0,
-          avgPrice: 0,
-          lastBidAt: bid.receivedAtIso,
-          totalPrice: 0
-        };
-        row.totalBids += 1;
-        if (bid.status === 'Accepted') row.acceptedBids += 1;
-        row.totalPrice += bid.price;
-        // ISO dates sort correctly as text, so the larger string is the newer bid.
-        if (bid.receivedAtIso > row.lastBidAt) row.lastBidAt = bid.receivedAtIso;
-        byProvider.set(bid.providerId, row);
-      }
-    }
-
-    return [...byProvider.values()]
-      .map(({ totalPrice, ...row }): ProviderSummary => ({ ...row, avgPrice: totalPrice / row.totalBids }))
-      .sort((a, b) => b.acceptedBids - a.acceptedBids || b.totalBids - a.totalBids || a.name.localeCompare(b.name));
-  }, [requests]);
+  const providers = useMemo(() => summarizeProviders(requests), [requests]);
 
   return (
     <>
