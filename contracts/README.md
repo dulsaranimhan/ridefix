@@ -5,16 +5,24 @@ behavior only; they do not expose another service's tables.
 
 ## Current contracts
 
-| Contract                        | Coverage                                                     | Status                                                                                                                               |
-| ------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `request-service.openapi.yaml`  | Create, list, read, accept, progress, and cancel requests    | Implemented MVP flow; authentication and ownership checks are pending                                                                |
-| `bidding-service.openapi.yaml`  | Submit, list, accept, reject, and withdraw bids              | Implemented MVP flow; authentication is pending and payment is a placeholder                                                         |
-| `matching-service.openapi.yaml` | OSRM route lookup and provider availability                  | Implemented; provider discovery is not implemented                                                                                   |
-| `payment-service.openapi.yaml`  | Checkout request validation and ePay notification validation | Implemented fail-closed behavior; checkout, persistence, idempotency, and booking confirmation are blocked on architecture contracts |
+| Contract                        | Coverage                                                 |
+| ------------------------------- | -------------------------------------------------------- |
+| `request-service.openapi.yaml`  | Create, list, read, accept, progress and cancel requests |
+| `bidding-service.openapi.yaml`  | Submit, list, accept, reject and withdraw bids           |
+| `matching-service.openapi.yaml` | OSRM route lookup and provider availability              |
+| `payment-service.openapi.yaml`  | Sandbox checkout and signed payment notification checks  |
 
-All service apps expose `GET /health` through the shared service kit. The Tracking and Notification
-service business routes are not implemented yet; this repository does not define
-invented endpoint contracts for them.
+Every route that changes data needs a RideFix JWT from `auth-service` (`POST /auth/login`), sent as
+`Authorization: Bearer <token>`. All services also expose `GET /health`.
+
+Routes added after these contracts (see each service's `src/app.ts`):
+
+| Service  | Routes                                                                                                                                                                                                                  |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Auth     | `POST /auth/register`, `POST /auth/login`, `GET/PATCH /auth/me`, `POST /auth/me/password`, `GET /auth/admin/users`, `PATCH /auth/admin/users/{id}/status`                                                               |
+| Request  | `GET /requests/open`, `GET /requests/assigned`, `GET /requests/admin`, `GET/POST /requests/{id}/review`, `GET /requests/{id}/photos`, `GET /requests/providers/{id}/rating`                                             |
+| Matching | `GET /matching/nearby`, `GET/POST /matching/requests/{id}/matches`, `GET/PUT /matching/providers/{id}/profile`, `GET /matching/admin/providers`, `PATCH /matching/admin/providers/{id}/approval`, `GET /matching/stats` |
+| Tracking | `GET /tracking/providers/{id}/location`, Socket.IO live location events                                                                                                                                                 |
 
 ## Events
 

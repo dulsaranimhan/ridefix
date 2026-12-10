@@ -43,7 +43,8 @@ async function loadRequest(id: string): Promise<RequestOwners> {
  */
 async function assertCanView(req: Request, requestId: string, request: RequestOwners) {
   const user = signedInUser(req);
-  if (user.role === 'admin' || user.id === request.driverId || user.id === request.providerId) return;
+  if (user.role === 'admin' || user.id === request.driverId || user.id === request.providerId)
+    return;
   if (user.role === 'provider') {
     const matched = await pool.query(
       'SELECT 1 FROM request_matches WHERE request_id = $1 AND provider_id = $2',
@@ -63,19 +64,31 @@ export function registerExtras(app: Express) {
       const user = signedInUser(req);
       const id = requireUuid(req.params.id, 'invalid_request_id', 'request ID');
       const contentType = (req.headers['content-type'] ?? '').split(';')[0]?.trim() ?? '';
-      if (!PHOTO_TYPES.includes(contentType) || !Buffer.isBuffer(req.body) || req.body.length === 0) {
+      if (
+        !PHOTO_TYPES.includes(contentType) ||
+        !Buffer.isBuffer(req.body) ||
+        req.body.length === 0
+      ) {
         throw new HttpError(400, 'invalid_photo', 'Send a JPEG or PNG image');
       }
       const request = await loadRequest(id);
       if (request.driverId !== user.id) {
-        throw new HttpError(403, 'not_request_owner', 'Only the driver who made the request can add photos');
+        throw new HttpError(
+          403,
+          'not_request_owner',
+          'Only the driver who made the request can add photos',
+        );
       }
       const count = await pool.query<{ count: number }>(
         'SELECT COUNT(*)::int AS count FROM request_photos WHERE request_id = $1',
         [id],
       );
       if ((count.rows[0]?.count ?? 0) >= MAX_PHOTOS_PER_REQUEST) {
-        throw new HttpError(409, 'too_many_photos', `A request can have up to ${MAX_PHOTOS_PER_REQUEST} photos`);
+        throw new HttpError(
+          409,
+          'too_many_photos',
+          `A request can have up to ${MAX_PHOTOS_PER_REQUEST} photos`,
+        );
       }
       const result = await pool.query(
         `INSERT INTO request_photos (request_id, content_type, data)
@@ -120,15 +133,31 @@ export function registerExtras(app: Express) {
     if (typeof rating !== 'number' || !Number.isInteger(rating) || rating < 1 || rating > 5) {
       throw new HttpError(400, 'invalid_rating', 'rating must be a whole number from 1 to 5');
     }
-    if (comment !== undefined && comment !== null && (typeof comment !== 'string' || comment.length > MAX_COMMENT_LENGTH)) {
-      throw new HttpError(400, 'invalid_comment', `comment must be up to ${MAX_COMMENT_LENGTH} characters`);
+    if (
+      comment !== undefined &&
+      comment !== null &&
+      (typeof comment !== 'string' || comment.length > MAX_COMMENT_LENGTH)
+    ) {
+      throw new HttpError(
+        400,
+        'invalid_comment',
+        `comment must be up to ${MAX_COMMENT_LENGTH} characters`,
+      );
     }
     const request = await loadRequest(id);
     if (request.driverId !== user.id) {
-      throw new HttpError(403, 'not_request_owner', 'Only the driver who made the request can review it');
+      throw new HttpError(
+        403,
+        'not_request_owner',
+        'Only the driver who made the request can review it',
+      );
     }
     if (request.status !== 'Completed' || !request.providerId) {
-      throw new HttpError(409, 'request_not_completed', 'You can review a provider after the service is completed');
+      throw new HttpError(
+        409,
+        'request_not_completed',
+        'You can review a provider after the service is completed',
+      );
     }
     const text = typeof comment === 'string' && comment.trim() ? comment.trim() : null;
     const result = await pool.query(
@@ -159,7 +188,11 @@ export function registerExtras(app: Express) {
   app.get('/requests/providers/:providerId/rating', async (req: Request, res: Response) => {
     signedInUser(req);
     const providerId = requireUuid(req.params.providerId, 'invalid_provider_id', 'provider ID');
-    const result = await pool.query<{ average: number | null; count: number; completedJobs: number }>(
+    const result = await pool.query<{
+      average: number | null;
+      count: number;
+      completedJobs: number;
+    }>(
       `SELECT
          (SELECT ROUND(AVG(rating)::numeric, 1)::float8 FROM request_reviews WHERE provider_id = $1) AS average,
          (SELECT COUNT(*)::int FROM request_reviews WHERE provider_id = $1) AS count,

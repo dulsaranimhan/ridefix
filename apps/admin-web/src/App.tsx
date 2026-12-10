@@ -1,4 +1,3 @@
-
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { NavLink, Route, Routes, useNavigate } from 'react-router';
@@ -6,15 +5,40 @@ import { AdminAuthProvider, useAdminAuth } from './auth';
 import { ProviderApprovalsPage } from './pages/ProviderApprovalsPage';
 import { UsersPage } from './pages/UsersPage';
 import {
-  bidCount, formatDate, mapData, money, summarizeProviders,
-  type ApiBid, type ApiRequest, type BidStatus, type RequestStatus, type ServiceRequest
+  bidCount,
+  formatDate,
+  mapData,
+  money,
+  summarizeProviders,
+  type ApiBid,
+  type ApiRequest,
+  type BidStatus,
+  type RequestStatus,
+  type ServiceRequest,
 } from './lib/admin-data';
 import {
-  Activity, ArrowRight, BadgeCheck, Bell, CarFront, CheckCircle2,
-  ChevronLeft, ChevronRight, ClipboardList, Clock3, Download,
-  LayoutDashboard, MapPin, Menu,
-  RefreshCw, Search, ShieldCheck, SlidersHorizontal, UserCog, UsersRound,
-  Wrench, X
+  Activity,
+  ArrowRight,
+  BadgeCheck,
+  Bell,
+  CarFront,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  Clock3,
+  Download,
+  LayoutDashboard,
+  MapPin,
+  Menu,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  SlidersHorizontal,
+  UserCog,
+  UsersRound,
+  Wrench,
+  X,
 } from 'lucide-react';
 
 const BID_STATUSES: BidStatus[] = ['Submitted', 'Accepted', 'Rejected', 'Expired', 'Withdrawn'];
@@ -56,31 +80,54 @@ function AdminDataProvider({ children }: { children: ReactNode }) {
           ...BID_STATUSES.map((status) => apiFetch(`/bids?status=${encodeURIComponent(status)}`)),
         ]);
         const failedResponse = [requestsResponse, ...bidResponses].find((response) => !response.ok);
-        if (failedResponse) throw new Error(`Admin API unavailable (${failedResponse.status}). Start the local RideFix backend and check VITE_API_BASE_URL.`);
-        const [requestBody, ...bidBodies] = await Promise.all([
+        if (failedResponse)
+          throw new Error(
+            `Admin API unavailable (${failedResponse.status}). Start the local RideFix backend and check VITE_API_BASE_URL.`,
+          );
+        const [requestBody, ...bidBodies] = (await Promise.all([
           requestsResponse.json(),
           ...bidResponses.map((response) => response.json()),
-        ]) as [{ requests: ApiRequest[] }, ...{ bids: ApiBid[] }[]];
+        ])) as [{ requests: ApiRequest[] }, ...{ bids: ApiBid[] }[]];
         const bids = bidBodies.flatMap((body) => body.bids);
-        if (active) { setRequests(mapData(requestBody.requests, bids)); setError(''); setLastUpdated(new Date()); }
+        if (active) {
+          setRequests(mapData(requestBody.requests, bids));
+          setError('');
+          setLastUpdated(new Date());
+        }
         // Online providers come from Matching. If it is down, the rest of the dashboard still works.
         const stats = await apiFetch('/matching/stats')
-          .then((response) => (response.ok ? (response.json() as Promise<{ onlineProviders: number }>) : null))
+          .then((response) =>
+            response.ok ? (response.json() as Promise<{ onlineProviders: number }>) : null,
+          )
           .catch(() => null);
         if (active) setOnlineProviders(stats ? stats.onlineProviders : null);
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : 'Could not load admin data.');
       } finally {
-        if (active) { setLoading(false); setRefreshing(false); }
+        if (active) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     };
     void load();
     const timer = window.setInterval(load, 5000);
-    return () => { active = false; window.clearInterval(timer); };
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
   }, [refreshToken, apiFetch]);
   const value = useMemo(
-    () => ({ requests, onlineProviders, loading, refreshing, error, lastUpdated, refresh: () => setRefreshToken((value) => value + 1) }),
-    [requests, onlineProviders, loading, refreshing, error, lastUpdated]
+    () => ({
+      requests,
+      onlineProviders,
+      loading,
+      refreshing,
+      error,
+      lastUpdated,
+      refresh: () => setRefreshToken((value) => value + 1),
+    }),
+    [requests, onlineProviders, loading, refreshing, error, lastUpdated],
   );
   return <AdminDataContext.Provider value={value}>{children}</AdminDataContext.Provider>;
 }
@@ -96,16 +143,16 @@ function statusTone(value: RequestStatus | BidStatus) {
         : 'neutral';
 }
 
-function Status({
-  value
-}: {
-  value: RequestStatus | BidStatus;
-}) {
+function Status({ value }: { value: RequestStatus | BidStatus }) {
   return <span className={`rf-status ${statusTone(value)}`}>{value}</span>;
 }
 
 function StatCard({
-  title, value, icon, tone, note
+  title,
+  value,
+  icon,
+  tone,
+  note,
 }: {
   title: string;
   value: string | number;
@@ -125,12 +172,7 @@ function StatCard({
   );
 }
 
-function PageHeading({
-  title, subtitle
-}: {
-  title: string;
-  subtitle: string;
-}) {
+function PageHeading({ title, subtitle }: { title: string; subtitle: string }) {
   return (
     <div className="rf-heading">
       <div>
@@ -152,28 +194,28 @@ function AppShell() {
     {
       to: '/',
       label: 'Dashboard',
-      icon: <LayoutDashboard size={19} />
+      icon: <LayoutDashboard size={19} />,
     },
     {
       to: '/requests',
       label: 'Jobs & Requests',
-      icon: <ClipboardList size={19} />
+      icon: <ClipboardList size={19} />,
     },
     {
       to: '/providers',
       label: 'Providers',
-      icon: <UsersRound size={19} />
+      icon: <UsersRound size={19} />,
     },
     {
       to: '/provider-approvals',
       label: 'Provider approvals',
-      icon: <BadgeCheck size={19} />
+      icon: <BadgeCheck size={19} />,
     },
     {
       to: '/users',
       label: 'Users',
-      icon: <UserCog size={19} />
-    }
+      icon: <UserCog size={19} />,
+    },
   ];
 
   return (
@@ -200,15 +242,13 @@ function AppShell() {
         <div className="rf-nav-caption">WORKSPACE</div>
 
         <nav className="rf-nav">
-          {menu.map(item => (
+          {menu.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               end={item.to === '/'}
               onClick={() => setMenuOpen(false)}
-              className={({ isActive }) =>
-                `rf-nav-link ${isActive ? 'active' : ''}`
-              }
+              className={({ isActive }) => `rf-nav-link ${isActive ? 'active' : ''}`}
             >
               {item.icon}
               {item.label}
@@ -217,12 +257,14 @@ function AppShell() {
           ))}
         </nav>
 
-        <div className="rf-nav-caption rf-later">
-          FUTURE SPRINTS
-        </div>
+        <div className="rf-nav-caption rf-later">FUTURE SPRINTS</div>
         <div className="rf-nav-pending">
-          <div><MapPin size={17} /> Live Tracking</div>
-          <div><ShieldCheck size={17} /> Payments & Disputes</div>
+          <div>
+            <MapPin size={17} /> Live Tracking
+          </div>
+          <div>
+            <ShieldCheck size={17} /> Payments & Disputes
+          </div>
         </div>
 
         <div className="rf-sidebar-bottom">
@@ -266,7 +308,9 @@ function AppShell() {
             <span className="rf-avatar small" title={user.email}>
               {(user.fullName || user.email).charAt(0).toUpperCase()}
             </span>
-            <button className="rf-logout" onClick={logout}>Log out</button>
+            <button className="rf-logout" onClick={logout}>
+              Log out
+            </button>
           </div>
         </header>
 
@@ -293,15 +337,20 @@ function DashboardPage() {
   const navigate = useNavigate();
   const { requests, onlineProviders, loading, error } = useAdminData();
 
-  const openRequests = requests.filter(
-    request => request.status === 'Open for bids'
-  ).length;
+  const openRequests = requests.filter((request) => request.status === 'Open for bids').length;
 
-  const selected = requests.reduce((count, request) => count + request.bids.filter(bid => bid.status === 'Accepted').length, 0);
+  const selected = requests.reduce(
+    (count, request) => count + request.bids.filter((bid) => bid.status === 'Accepted').length,
+    0,
+  );
 
   const today = new Date().toDateString();
-  const requestsToday = requests.filter(request => new Date(request.createdAtIso).toDateString() === today).length;
-  const activeJobs = requests.filter(request => ACTIVE_JOB_STATUSES.includes(request.status)).length;
+  const requestsToday = requests.filter(
+    (request) => new Date(request.createdAtIso).toDateString() === today,
+  ).length;
+  const activeJobs = requests.filter((request) =>
+    ACTIVE_JOB_STATUSES.includes(request.status),
+  ).length;
 
   // How many requests are in each status. Statuses with no requests are left out; biggest first.
   const statusCounts = useMemo(() => {
@@ -320,7 +369,11 @@ function DashboardPage() {
         title="Dashboard"
         subtitle="Live requests, provider bids and driver selections. Refreshes every five seconds."
       />
-      {error && <div className="rf-admin-error" role="alert">{error}</div>}
+      {error && (
+        <div className="rf-admin-error" role="alert">
+          {error}
+        </div>
+      )}
       {loading && <div className="rf-admin-loading">Loading RideFix backend data…</div>}
 
       <div className="rf-stat-grid">
@@ -367,7 +420,9 @@ function DashboardPage() {
           value={onlineProviders ?? '–'}
           icon={<UsersRound />}
           tone="green"
-          note={onlineProviders === null ? 'Matching Service not reachable' : 'Available for jobs now'}
+          note={
+            onlineProviders === null ? 'Matching Service not reachable' : 'Available for jobs now'
+          }
         />
         <StatCard
           title="Active Jobs"
@@ -385,10 +440,7 @@ function DashboardPage() {
               <h2>Recent Service Requests</h2>
               <p>Latest roadside assistance activity</p>
             </div>
-            <button
-              className="rf-link-button"
-              onClick={() => navigate('/requests')}
-            >
+            <button className="rf-link-button" onClick={() => navigate('/requests')}>
               View all <ArrowRight size={16} />
             </button>
           </div>
@@ -406,13 +458,15 @@ function DashboardPage() {
                 </tr>
               </thead>
               <tbody>
-                {requests.slice(0, 8).map(request => (
+                {requests.slice(0, 8).map((request) => (
                   <tr key={request.id}>
                     <td className="rf-id">{request.id}</td>
                     <td>{request.customer}</td>
                     <td>{request.service}</td>
                     <td>{request.bids.length}</td>
-                    <td><Status value={request.status} /></td>
+                    <td>
+                      <Status value={request.status} />
+                    </td>
                     <td>
                       <button
                         className="rf-table-action"
@@ -430,26 +484,17 @@ function DashboardPage() {
         </section>
 
         <section className="rf-panel">
-          <div className="rf-panel-head">
-          </div>
+          <div className="rf-panel-head"></div>
 
           <div className="rf-journey">
             {[
-              ['01', 'Driver creates request',
-                'Vehicle, location and issue details'],
-              ['02', 'Providers submit bids',
-                'Offer price and estimated arrival'],
-              ['03', 'Driver compares offers',
-                'Compare price and estimated arrival'],
-              ['04', 'Driver accepts a bid',
-                'Winning provider is displayed to admin']
+              ['01', 'Driver creates request', 'Vehicle, location and issue details'],
+              ['02', 'Providers submit bids', 'Offer price and estimated arrival'],
+              ['03', 'Driver compares offers', 'Compare price and estimated arrival'],
+              ['04', 'Driver accepts a bid', 'Winning provider is displayed to admin'],
             ].map(([number, title, description], index) => (
               <div className="rf-journey-step" key={number}>
-                <div className={
-                  `rf-step-number ${index === 3 ? 'last' : ''}`
-                }>
-                  {number}
-                </div>
+                <div className={`rf-step-number ${index === 3 ? 'last' : ''}`}>{number}</div>
                 <div>
                   <strong>{title}</strong>
                   <p>{description}</p>
@@ -503,10 +548,7 @@ function DashboardPage() {
           <p className="rf-note">
             Accepted status comes from the Bidding Service after the driver confirms an offer.
           </p>
-          <button
-            className="rf-primary rf-full"
-            onClick={() => navigate('/requests')}
-          >
+          <button className="rf-primary rf-full" onClick={() => navigate('/requests')}>
             Inspect Requests <ArrowRight size={16} />
           </button>
         </section>
@@ -540,10 +582,16 @@ function ProvidersPage() {
           value={onlineProviders ?? '–'}
           icon={<Activity />}
           tone="green"
-          note={onlineProviders === null ? 'Matching Service not reachable' : 'Available for jobs now'}
+          note={
+            onlineProviders === null ? 'Matching Service not reachable' : 'Available for jobs now'
+          }
         />
       </div>
-      {error && <div className="rf-admin-error" role="alert">{error}</div>}
+      {error && (
+        <div className="rf-admin-error" role="alert">
+          {error}
+        </div>
+      )}
       {loading && <div className="rf-admin-loading">Loading providers and bids…</div>}
 
       <section className="rf-panel">
@@ -566,7 +614,7 @@ function ProvidersPage() {
               </tr>
             </thead>
             <tbody>
-              {providers.map(provider => (
+              {providers.map((provider) => (
                 <tr key={provider.providerId}>
                   <td>
                     <strong>{provider.name}</strong>
@@ -574,7 +622,9 @@ function ProvidersPage() {
                   </td>
                   <td className="rf-num">{provider.totalBids}</td>
                   <td className="rf-num">{provider.acceptedBids}</td>
-                  <td className="rf-num">{((provider.acceptedBids / provider.totalBids) * 100).toFixed(0)}%</td>
+                  <td className="rf-num">
+                    {((provider.acceptedBids / provider.totalBids) * 100).toFixed(0)}%
+                  </td>
                   <td className="rf-num">{money(Math.round(provider.avgPrice))}</td>
                 </tr>
               ))}
@@ -608,19 +658,16 @@ function RequestsPage() {
   const filtered = useMemo(() => {
     const search = query.toLowerCase().trim();
 
-    return requests.filter(request => {
+    return requests.filter((request) => {
       const matchesSearch = [
         request.id,
         request.customer,
         request.service,
         request.vehicle,
-        request.location
-      ].some(value => value.toLowerCase().includes(search));
+        request.location,
+      ].some((value) => value.toLowerCase().includes(search));
 
-      return (
-        matchesSearch &&
-        (filter === 'All' || request.status === filter)
-      );
+      return matchesSearch && (filter === 'All' || request.status === filter);
     });
   }, [requests, query, filter]);
 
@@ -634,8 +681,17 @@ function RequestsPage() {
       return `"${text.replace(/"/g, '""')}"`;
     };
 
-    const header = ['ID', 'Customer', 'Service', 'Vehicle', 'Location', 'Status', 'Bids', 'Created'];
-    const rows = filtered.map(request => [
+    const header = [
+      'ID',
+      'Customer',
+      'Service',
+      'Vehicle',
+      'Location',
+      'Status',
+      'Bids',
+      'Created',
+    ];
+    const rows = filtered.map((request) => [
       request.id,
       request.customer,
       request.service,
@@ -643,9 +699,9 @@ function RequestsPage() {
       request.location,
       request.status,
       request.bids.length,
-      request.createdAtIso
+      request.createdAtIso,
     ]);
-    const csv = [header, ...rows].map(row => row.map(cell).join(',')).join('\n');
+    const csv = [header, ...rows].map((row) => row.map(cell).join(',')).join('\n');
 
     // The byte order mark (\ufeff) tells Excel the file is UTF-8.
     const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
@@ -664,14 +720,11 @@ function RequestsPage() {
   const firstRow = (currentPage - 1) * PAGE_SIZE;
   const pageRows = filtered.slice(firstRow, firstRow + PAGE_SIZE);
 
-  const selectedRequest =
-    requests.find(request => request.id === selectedId) ?? null;
+  const selectedRequest = requests.find((request) => request.id === selectedId) ?? null;
 
   const sortedBids = selectedRequest
     ? [...selectedRequest.bids].sort((a, b) =>
-        bidSort === 'price'
-          ? a.price - b.price
-          : a.eta - b.eta
+        bidSort === 'price' ? a.price - b.price : a.eta - b.eta,
       )
     : [];
 
@@ -692,7 +745,7 @@ function RequestsPage() {
         />
         <StatCard
           title="Bidding Open"
-          value={requests.filter(r => r.status === 'Open for bids').length}
+          value={requests.filter((r) => r.status === 'Open for bids').length}
           icon={<Clock3 />}
           tone="orange"
           note="Awaiting decision"
@@ -706,18 +759,24 @@ function RequestsPage() {
         />
         <StatCard
           title="Accepted Offers"
-          value={requests.reduce((count, request) => count + request.bids.filter(bid => bid.status === 'Accepted').length, 0)}
+          value={requests.reduce(
+            (count, request) =>
+              count + request.bids.filter((bid) => bid.status === 'Accepted').length,
+            0,
+          )}
           icon={<CheckCircle2 />}
           tone="green"
           note="Chosen by drivers"
         />
       </div>
-      {error && <div className="rf-admin-error" role="alert">{error}</div>}
+      {error && (
+        <div className="rf-admin-error" role="alert">
+          {error}
+        </div>
+      )}
       {loading && <div className="rf-admin-loading">Loading requests and bids…</div>}
 
-      <div className={`rf-requests-grid ${
-        selectedRequest ? 'has-detail' : ''
-      }`}>
+      <div className={`rf-requests-grid ${selectedRequest ? 'has-detail' : ''}`}>
         <section className="rf-panel rf-request-list">
           <div className="rf-panel-head">
             <div>
@@ -731,7 +790,7 @@ function RequestsPage() {
               <Search size={18} />
               <input
                 value={query}
-                onChange={event => {
+                onChange={(event) => {
                   setQuery(event.target.value);
                   setPage(1);
                 }}
@@ -745,7 +804,7 @@ function RequestsPage() {
               <select
                 aria-label="Filter by status"
                 value={filter}
-                onChange={event => {
+                onChange={(event) => {
                   setFilter(event.target.value);
                   setPage(1);
                 }}
@@ -770,7 +829,11 @@ function RequestsPage() {
               className="rf-export-button"
               onClick={exportCsv}
               disabled={filtered.length === 0}
-              title={filtered.length === 0 ? 'No requests to export' : 'Download the requests shown below'}
+              title={
+                filtered.length === 0
+                  ? 'No requests to export'
+                  : 'Download the requests shown below'
+              }
             >
               <Download size={16} /> Export CSV
             </button>
@@ -788,7 +851,7 @@ function RequestsPage() {
                 </tr>
               </thead>
               <tbody>
-                {pageRows.map(request => (
+                {pageRows.map((request) => (
                   <tr
                     key={request.id}
                     className={`rf-clickable-row ${
@@ -798,7 +861,7 @@ function RequestsPage() {
                     tabIndex={0}
                     role="button"
                     aria-label={`Inspect request ${request.id}`}
-                    onKeyDown={event => {
+                    onKeyDown={(event) => {
                       if (event.key === 'Enter' || event.key === ' ') {
                         event.preventDefault();
                         setSelectedId(request.id);
@@ -818,7 +881,9 @@ function RequestsPage() {
                       <small className="rf-cell-sub">{request.location}</small>
                     </td>
                     <td>{request.bids.length}</td>
-                    <td><Status value={request.status} /></td>
+                    <td>
+                      <Status value={request.status} />
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -826,15 +891,13 @@ function RequestsPage() {
           </div>
 
           {filtered.length === 0 && (
-            <div className="rf-empty">
-              No requests match your search or status filter.
-            </div>
+            <div className="rf-empty">No requests match your search or status filter.</div>
           )}
 
           <div className="rf-table-footer">
             <span>
-              Showing {filtered.length === 0 ? 0 : firstRow + 1}–{firstRow + pageRows.length} of {filtered.length} matching
-              ({requests.length} backend requests)
+              Showing {filtered.length === 0 ? 0 : firstRow + 1}–{firstRow + pageRows.length} of{' '}
+              {filtered.length} matching ({requests.length} backend requests)
             </span>
             <div className="rf-pagination">
               <button
@@ -845,7 +908,9 @@ function RequestsPage() {
               >
                 <ChevronLeft size={16} /> Prev
               </button>
-              <span aria-live="polite">Page {currentPage} of {pageCount}</span>
+              <span aria-live="polite">
+                Page {currentPage} of {pageCount}
+              </span>
               <button
                 type="button"
                 onClick={() => setPage(currentPage + 1)}
@@ -881,7 +946,9 @@ function RequestsPage() {
 
             <div className="rf-detail-scroll">
               <div className="rf-detail-section">
-                <h3><UsersRound size={17} /> Driver Information</h3>
+                <h3>
+                  <UsersRound size={17} /> Driver Information
+                </h3>
                 <div className="rf-info-row">
                   <span>Driver ID</span>
                   <strong title={selectedRequest.driverId}>{selectedRequest.driverId}</strong>
@@ -897,14 +964,14 @@ function RequestsPage() {
               </div>
 
               <div className="rf-detail-section">
-                <h3><CarFront size={18} /> Issue Description</h3>
+                <h3>
+                  <CarFront size={18} /> Issue Description
+                </h3>
                 <div className="rf-issue-type">
                   <Wrench size={16} />
                   {selectedRequest.service}
                 </div>
-                <p className="rf-description">
-                  {selectedRequest.description}
-                </p>
+                <p className="rf-description">{selectedRequest.description}</p>
               </div>
 
               <div className="rf-detail-section">
@@ -917,9 +984,7 @@ function RequestsPage() {
                     className="rf-small-select"
                     aria-label="Sort provider bids"
                     value={bidSort}
-                    onChange={event =>
-                      setBidSort(event.target.value as 'price' | 'eta')
-                    }
+                    onChange={(event) => setBidSort(event.target.value as 'price' | 'eta')}
                   >
                     <option value="price">Lowest price</option>
                     <option value="eta">Fastest ETA</option>
@@ -930,13 +995,11 @@ function RequestsPage() {
                   <div className="rf-no-bids">
                     <Clock3 size={24} />
                     <strong>No bids received yet</strong>
-                    <span>
-                      Provider offers will be listed here.
-                    </span>
+                    <span>Provider offers will be listed here.</span>
                   </div>
                 ) : (
                   <div className="rf-bids">
-                    {sortedBids.map(bid => (
+                    {sortedBids.map((bid) => (
                       <div
                         key={bid.id}
                         className={`rf-bid-card ${
@@ -949,18 +1012,14 @@ function RequestsPage() {
                           </div>
                           <div className="rf-bid-provider">
                             <strong>{bid.provider}</strong>
-                            <span>
-                              Provider ID · {bid.providerId}
-                            </span>
+                            <span>Provider ID · {bid.providerId}</span>
                           </div>
                           <Status value={bid.status} />
                         </div>
                         <div className="rf-bid-bottom">
                           <div>
                             <small>OFFER PRICE</small>
-                            <strong className="rf-price">
-                              {money(bid.price)}
-                            </strong>
+                            <strong className="rf-price">{money(bid.price)}</strong>
                           </div>
                           <div>
                             <small>ESTIMATED ARRIVAL</small>
@@ -974,9 +1033,7 @@ function RequestsPage() {
                             Selected by the driver
                           </div>
                         )}
-                        <div className="rf-bid-time">
-                          Bid received at {bid.receivedAt}
-                        </div>
+                        <div className="rf-bid-time">Bid received at {bid.receivedAt}</div>
                       </div>
                     ))}
                   </div>
@@ -984,7 +1041,9 @@ function RequestsPage() {
               </div>
 
               <div className="rf-detail-section">
-                <h3><Activity size={18} /> Request Activity</h3>
+                <h3>
+                  <Activity size={18} /> Request Activity
+                </h3>
                 <div className="rf-timeline">
                   <div className="rf-timeline-item">
                     <span className="rf-timeline-dot" />
@@ -999,26 +1058,18 @@ function RequestsPage() {
                       <span className="rf-timeline-dot" />
                       <div>
                         <strong>Provider bids received</strong>
-                        <p>
-                          {selectedRequest.bids.length} offers available
-                        </p>
+                        <p>{selectedRequest.bids.length} offers available</p>
                       </div>
                     </div>
                   )}
 
-                  {selectedRequest.bids.some(
-                    bid => bid.status === 'Accepted'
-                  ) && (
+                  {selectedRequest.bids.some((bid) => bid.status === 'Accepted') && (
                     <div className="rf-timeline-item">
                       <span className="rf-timeline-dot green" />
                       <div>
                         <strong>Driver accepted a bid</strong>
                         <p>
-                          {
-                            selectedRequest.bids.find(
-                              bid => bid.status === 'Accepted'
-                            )?.provider
-                          }
+                          {selectedRequest.bids.find((bid) => bid.status === 'Accepted')?.provider}
                         </p>
                       </div>
                     </div>
@@ -1029,8 +1080,8 @@ function RequestsPage() {
               <div className="rf-admin-note">
                 <ShieldCheck size={20} />
                 <span>
-                  Admin monitoring is read-only in Sprint 1.
-                  Only the driver can accept a provider's bid.
+                  Admin monitoring is read-only in Sprint 1. Only the driver can accept a provider's
+                  bid.
                 </span>
               </div>
             </div>

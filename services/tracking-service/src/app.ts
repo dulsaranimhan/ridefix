@@ -15,7 +15,11 @@ export function buildApp() {
       }
       const location = await findLocation(providerId);
       if (!location) {
-        throw new HttpError(404, 'location_not_found', 'This provider has not shared a location yet');
+        throw new HttpError(
+          404,
+          'location_not_found',
+          'This provider has not shared a location yet',
+        );
       }
       res.json({ location });
     });

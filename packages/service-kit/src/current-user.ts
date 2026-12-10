@@ -54,7 +54,9 @@ export function currentUser(req: Request, res: Response, next: NextFunction): vo
     const match = /^Bearer (.+)$/.exec(authorization);
     const secret = process.env.JWT_SECRET;
     if (!secret) {
-      res.status(500).json({ error: { code: 'auth_not_configured', message: 'JWT_SECRET is not set' } });
+      res
+        .status(500)
+        .json({ error: { code: 'auth_not_configured', message: 'JWT_SECRET is not set' } });
       return;
     }
     const user = match?.[1] ? verifyUserToken(match[1], secret) : null;

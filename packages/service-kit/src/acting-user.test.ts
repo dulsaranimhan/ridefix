@@ -14,7 +14,9 @@ function buildApp(user?: CurrentUser) {
       next();
     });
     app.post('/act', express.json(), (req, res) => {
-      res.json({ id: actingUserId(req, 'driver', req.body?.driverId, 'driverId', 'invalid_driver_id') });
+      res.json({
+        id: actingUserId(req, 'driver', req.body?.driverId, 'driverId', 'invalid_driver_id'),
+      });
     });
     app.get('/providers-only', (req, res) => {
       requireRole(req, 'provider', 'admin');
@@ -25,7 +27,9 @@ function buildApp(user?: CurrentUser) {
 
 describe('actingUserId', () => {
   it('uses the token user when no ID is sent', async () => {
-    const res = await request(buildApp({ id: USER_ID, role: 'driver' })).post('/act').send({});
+    const res = await request(buildApp({ id: USER_ID, role: 'driver' }))
+      .post('/act')
+      .send({});
     expect(res.body).toEqual({ id: USER_ID });
   });
 
@@ -45,7 +49,9 @@ describe('actingUserId', () => {
   });
 
   it('refuses a user with the wrong role', async () => {
-    const res = await request(buildApp({ id: USER_ID, role: 'provider' })).post('/act').send({});
+    const res = await request(buildApp({ id: USER_ID, role: 'provider' }))
+      .post('/act')
+      .send({});
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe('forbidden_role');
   });

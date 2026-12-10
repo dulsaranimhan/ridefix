@@ -37,12 +37,20 @@ export function parseNearbyQuery(query: Record<string, unknown>): NearbyQuery {
 
   const radiusKm = query.radiusKm === undefined ? DEFAULT_RADIUS_KM : numberParam(query.radiusKm);
   if (!Number.isFinite(radiusKm) || radiusKm <= 0 || radiusKm > MAX_RADIUS_KM) {
-    throw new HttpError(400, 'invalid_radius', `radiusKm must be more than 0 and at most ${MAX_RADIUS_KM}`);
+    throw new HttpError(
+      400,
+      'invalid_radius',
+      `radiusKm must be more than 0 and at most ${MAX_RADIUS_KM}`,
+    );
   }
 
   const limit = query.limit === undefined ? DEFAULT_LIMIT : numberParam(query.limit);
   if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
-    throw new HttpError(400, 'invalid_limit', `limit must be a whole number from 1 to ${MAX_LIMIT}`);
+    throw new HttpError(
+      400,
+      'invalid_limit',
+      `limit must be a whole number from 1 to ${MAX_LIMIT}`,
+    );
   }
 
   return { lat, lng, radiusKm, limit };

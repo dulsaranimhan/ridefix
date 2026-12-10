@@ -25,7 +25,9 @@ export async function applyMigrations(): Promise<void> {
     try {
       await client.query('BEGIN');
       await client.query(await readFile(resolve(migrationsDir, filename), 'utf8'));
-      await client.query('INSERT INTO tracking_schema_migrations (filename) VALUES ($1)', [filename]);
+      await client.query('INSERT INTO tracking_schema_migrations (filename) VALUES ($1)', [
+        filename,
+      ]);
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK');

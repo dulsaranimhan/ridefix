@@ -287,7 +287,10 @@ describe(`${SERVICE_NAME} with login tokens`, () => {
     const { providerId: _providerId, ...body } = validBid;
     const authorization = bearer(PROVIDER_ID, 'provider');
 
-    const res = await request(buildApp()).post('/bids').set('Authorization', authorization).send(body);
+    const res = await request(buildApp())
+      .post('/bids')
+      .set('Authorization', authorization)
+      .send(body);
 
     expect(res.status).toBe(201);
     expect(mockQuery.mock.calls[1][1][1]).toBe(PROVIDER_ID);

@@ -67,7 +67,9 @@ describe('tracking socket server', () => {
   it('refuses a token signed with another secret', async () => {
     await start();
     process.env.JWT_SECRET = 'another-secret-that-is-also-32-characters';
-    const error = await connected(client({ token: token(driverId, 'driver') })).catch((e: Error) => e);
+    const error = await connected(client({ token: token(driverId, 'driver') })).catch(
+      (e: Error) => e,
+    );
     expect((error as Error).message).toBe('unauthorized');
   });
 
@@ -88,7 +90,11 @@ describe('tracking socket server', () => {
     expect(await driver.emitWithAck('track:join', { requestId })).toEqual({ ok: true });
     const received = new Promise<LocationUpdate>((resolve) => driver.on('location', resolve));
 
-    const ack = await provider.emitWithAck('location:update', { requestId, lat: 6.9271, lng: 79.8612 });
+    const ack = await provider.emitWithAck('location:update', {
+      requestId,
+      lat: 6.9271,
+      lng: 79.8612,
+    });
     expect(ack).toEqual({ ok: true });
 
     const update = await received;
