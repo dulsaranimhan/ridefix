@@ -1,6 +1,17 @@
 // Pure data helpers for the admin dashboard: no React, no network, so they are easy to unit test.
 
-export type RequestStatus = 'Created' | 'Matching' | 'Open for bids' | 'Awaiting payment' | 'Booked' | 'On the way' | 'In progress' | 'Completed' | 'Cancelled' | 'Expired' | 'Disputed';
+export type RequestStatus =
+  | 'Created'
+  | 'Matching'
+  | 'Open for bids'
+  | 'Awaiting payment'
+  | 'Booked'
+  | 'On the way'
+  | 'In progress'
+  | 'Completed'
+  | 'Cancelled'
+  | 'Expired'
+  | 'Disputed';
 export type BidStatus = 'Submitted' | 'Accepted' | 'Rejected' | 'Expired' | 'Withdrawn';
 
 export type Bid = {
@@ -29,8 +40,32 @@ export type ServiceRequest = {
   driverId: string;
 };
 
-export type ApiRequest = { id: string; driverId: string; providerId: string | null; vehicleId: string | null; vehicleDescription: string | null; serviceType: string; problemDescription: string; locationLatitude: number; locationLongitude: number; locationAddress: string | null; status: RequestStatus; createdAt: string; updatedAt: string };
-export type ApiBid = { id: string; requestId: string; providerId: string; providerName: string; priceLkr: number; etaMinutes: number; note: string | null; status: BidStatus; createdAt: string };
+export type ApiRequest = {
+  id: string;
+  driverId: string;
+  providerId: string | null;
+  vehicleId: string | null;
+  vehicleDescription: string | null;
+  serviceType: string;
+  problemDescription: string;
+  locationLatitude: number;
+  locationLongitude: number;
+  locationAddress: string | null;
+  status: RequestStatus;
+  createdAt: string;
+  updatedAt: string;
+};
+export type ApiBid = {
+  id: string;
+  requestId: string;
+  providerId: string;
+  providerName: string;
+  priceLkr: number;
+  etaMinutes: number;
+  note: string | null;
+  status: BidStatus;
+  createdAt: string;
+};
 
 /** One row of the Providers page. */
 export type ProviderSummary = {
@@ -51,7 +86,17 @@ export function mapData(apiRequests: ApiRequest[], apiBids: ApiBid[]): ServiceRe
   const bidsByRequest = new Map<string, Bid[]>();
   for (const bid of apiBids) {
     const bids = bidsByRequest.get(bid.requestId) ?? [];
-    bids.push({ id: bid.id, provider: bid.providerName, providerId: bid.providerId, price: Number(bid.priceLkr), eta: bid.etaMinutes, receivedAt: formatDate(bid.createdAt), receivedAtIso: bid.createdAt, status: bid.status, note: bid.note });
+    bids.push({
+      id: bid.id,
+      provider: bid.providerName,
+      providerId: bid.providerId,
+      price: Number(bid.priceLkr),
+      eta: bid.etaMinutes,
+      receivedAt: formatDate(bid.createdAt),
+      receivedAtIso: bid.createdAt,
+      status: bid.status,
+      note: bid.note,
+    });
     bidsByRequest.set(bid.requestId, bids);
   }
   return apiRequests.map((request) => ({
@@ -60,7 +105,9 @@ export function mapData(apiRequests: ApiRequest[], apiBids: ApiBid[]): ServiceRe
     driverId: request.driverId,
     service: request.serviceType,
     vehicle: request.vehicleDescription || request.vehicleId || 'Not provided',
-    location: request.locationAddress || `${request.locationLatitude.toFixed(4)}, ${request.locationLongitude.toFixed(4)}`,
+    location:
+      request.locationAddress ||
+      `${request.locationLatitude.toFixed(4)}, ${request.locationLongitude.toFixed(4)}`,
     description: request.problemDescription,
     createdAt: formatDate(request.createdAt),
     createdAtIso: request.createdAt,
@@ -69,8 +116,7 @@ export function mapData(apiRequests: ApiRequest[], apiBids: ApiBid[]): ServiceRe
   }));
 }
 
-export const money = (value: number) =>
-  `LKR ${value.toLocaleString('en-LK')}`;
+export const money = (value: number) => `LKR ${value.toLocaleString('en-LK')}`;
 
 export function bidCount(requests: ServiceRequest[]) {
   return requests.reduce((total, request) => total + request.bids.length, 0);
@@ -88,7 +134,7 @@ export function summarizeProviders(requests: ServiceRequest[]): ProviderSummary[
         acceptedBids: 0,
         avgPrice: 0,
         lastBidAt: bid.receivedAtIso,
-        totalPrice: 0
+        totalPrice: 0,
       };
       row.totalBids += 1;
       if (bid.status === 'Accepted') row.acceptedBids += 1;
@@ -100,6 +146,14 @@ export function summarizeProviders(requests: ServiceRequest[]): ProviderSummary[
   }
 
   return [...byProvider.values()]
-    .map(({ totalPrice, ...row }): ProviderSummary => ({ ...row, avgPrice: totalPrice / row.totalBids }))
-    .sort((a, b) => b.acceptedBids - a.acceptedBids || b.totalBids - a.totalBids || a.name.localeCompare(b.name));
+    .map(({ totalPrice, ...row }): ProviderSummary => ({
+      ...row,
+      avgPrice: totalPrice / row.totalBids,
+    }))
+    .sort(
+      (a, b) =>
+        b.acceptedBids - a.acceptedBids ||
+        b.totalBids - a.totalBids ||
+        a.name.localeCompare(b.name),
+    );
 }

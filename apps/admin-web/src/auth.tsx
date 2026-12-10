@@ -1,7 +1,10 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 
-export const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/+$/, '');
+export const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(
+  /\/+$/,
+  '',
+);
 
 /** An admin account, as auth-service returns it. */
 interface AdminUser {
@@ -129,13 +132,29 @@ function LoginPage({ onSignedIn }: { onSignedIn: (session: AdminSession) => void
         <p>Sign in with an admin account.</p>
         <label>
           Email
-          <input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <input
+            type="email"
+            autoComplete="username"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
         </label>
         <label>
           Password
-          <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <input
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
         </label>
-        {error && <p className="rf-login-error" role="alert">{error}</p>}
+        {error && (
+          <p className="rf-login-error" role="alert">
+            {error}
+          </p>
+        )}
         <button className="rf-primary" type="submit" disabled={busy}>
           {busy ? 'Signing in…' : 'Sign in'}
         </button>

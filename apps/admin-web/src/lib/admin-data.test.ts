@@ -6,7 +6,7 @@ import {
   summarizeProviders,
   type ApiBid,
   type ApiRequest,
-  type ServiceRequest
+  type ServiceRequest,
 } from './admin-data';
 
 // Small builders so each test only spells out the fields it cares about.
@@ -25,7 +25,7 @@ function apiRequest(overrides: Partial<ApiRequest> = {}): ApiRequest {
     status: 'Open for bids',
     createdAt: '2026-12-01T08:00:00.000Z',
     updatedAt: '2026-12-01T08:00:00.000Z',
-    ...overrides
+    ...overrides,
   };
 }
 
@@ -40,7 +40,7 @@ function apiBid(overrides: Partial<ApiBid> = {}): ApiBid {
     note: null,
     status: 'Submitted',
     createdAt: '2026-12-01T08:05:00.000Z',
-    ...overrides
+    ...overrides,
   };
 }
 
@@ -51,13 +51,13 @@ describe('mapData', () => {
       [
         apiBid({ id: 'bid-1', requestId: 'req-1' }),
         apiBid({ id: 'bid-2', requestId: 'req-2' }),
-        apiBid({ id: 'bid-3', requestId: 'req-1' })
-      ]
+        apiBid({ id: 'bid-3', requestId: 'req-1' }),
+      ],
     );
 
-    expect(requests.map(request => request.bids.map(bid => bid.id))).toEqual([
+    expect(requests.map((request) => request.bids.map((bid) => bid.id))).toEqual([
       ['bid-1', 'bid-3'],
-      ['bid-2']
+      ['bid-2'],
     ]);
   });
 
@@ -73,7 +73,7 @@ describe('mapData', () => {
       providerId: 'provider-a',
       price: 3200,
       eta: 20,
-      receivedAtIso: '2026-12-01T08:05:00.000Z'
+      receivedAtIso: '2026-12-01T08:05:00.000Z',
     });
   });
 
@@ -107,8 +107,8 @@ describe('bidCount', () => {
       [
         apiBid({ id: 'bid-1', requestId: 'req-1' }),
         apiBid({ id: 'bid-2', requestId: 'req-1' }),
-        apiBid({ id: 'bid-3', requestId: 'req-2' })
-      ]
+        apiBid({ id: 'bid-3', requestId: 'req-2' }),
+      ],
     );
     expect(bidCount(requests)).toBe(3);
   });
@@ -122,15 +122,39 @@ describe('summarizeProviders', () => {
   const requests: ServiceRequest[] = mapData(
     [apiRequest({ id: 'req-1' }), apiRequest({ id: 'req-2' })],
     [
-      apiBid({ id: 'a1', requestId: 'req-1', providerId: 'provider-a', providerName: 'Kasun Motors', priceLkr: 2000, status: 'Accepted', createdAt: '2026-12-01T08:05:00.000Z' }),
-      apiBid({ id: 'a2', requestId: 'req-2', providerId: 'provider-a', providerName: 'Kasun Motors', priceLkr: 3000, status: 'Rejected', createdAt: '2026-12-02T09:00:00.000Z' }),
-      apiBid({ id: 'b1', requestId: 'req-1', providerId: 'provider-b', providerName: 'Nimal Towing', priceLkr: 4000, status: 'Rejected', createdAt: '2026-12-01T08:06:00.000Z' })
-    ]
+      apiBid({
+        id: 'a1',
+        requestId: 'req-1',
+        providerId: 'provider-a',
+        providerName: 'Kasun Motors',
+        priceLkr: 2000,
+        status: 'Accepted',
+        createdAt: '2026-12-01T08:05:00.000Z',
+      }),
+      apiBid({
+        id: 'a2',
+        requestId: 'req-2',
+        providerId: 'provider-a',
+        providerName: 'Kasun Motors',
+        priceLkr: 3000,
+        status: 'Rejected',
+        createdAt: '2026-12-02T09:00:00.000Z',
+      }),
+      apiBid({
+        id: 'b1',
+        requestId: 'req-1',
+        providerId: 'provider-b',
+        providerName: 'Nimal Towing',
+        priceLkr: 4000,
+        status: 'Rejected',
+        createdAt: '2026-12-01T08:06:00.000Z',
+      }),
+    ],
   );
   const summary = summarizeProviders(requests);
 
   it('makes one row per provider, most accepted bids first', () => {
-    expect(summary.map(row => row.name)).toEqual(['Kasun Motors', 'Nimal Towing']);
+    expect(summary.map((row) => row.name)).toEqual(['Kasun Motors', 'Nimal Towing']);
   });
 
   it('counts total and accepted bids and works out the win rate', () => {
