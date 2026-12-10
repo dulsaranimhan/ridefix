@@ -471,7 +471,15 @@ button:disabled { cursor: not-allowed; opacity: .5; }
   background: var(--rf-orange);
   border-radius: 10px;
 }
-.rf-progress-bar.is-selected { background: var(--rf-green); }
+/* Bar colours match the status badges (.rf-status.success / purple / danger / neutral). */
+.rf-progress-bar.success { background: var(--rf-green); }
+.rf-progress-bar.purple { background: var(--rf-orange); }
+.rf-progress-bar.danger { background: #FF5A4E; }
+.rf-progress-bar.neutral { background: #8A90A0; }
+.rf-progress-bar { transition: width .4s ease; }
+@media (prefers-reduced-motion: reduce) {
+  .rf-progress-bar { transition: none; }
+}
 
 .rf-evidence-count {
   padding: 0 20px;
