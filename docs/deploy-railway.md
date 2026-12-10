@@ -7,52 +7,37 @@ Redis and RabbitMQ are not deployed: no service uses them yet. Routes use the pu
 
 ## Services to create
 
-Create one Railway project. Every service below is "Deploy from GitHub repo" on branch `main`,
-unless it says otherwise. **The service names must match exactly**: Kong reaches each service at
-`<name>.railway.internal`.
+Railway's trial allows **5 services per project**, so the seven Node services run together in one
+`backend` container (each on its own port, 4001-4007, exactly as in docker compose).
 
 | Railway service | Source | Public domain |
 |---|---|---|
-| `postgres` | Railway **PostGIS** template | no |
-| `auth-service` | repo, Dockerfile `infra/docker/service.Dockerfile` | no |
-| `request-service` | repo, same Dockerfile | no |
-| `matching-service` | repo, same Dockerfile | no |
-| `bidding-service` | repo, same Dockerfile | no |
-| `tracking-service` | repo, same Dockerfile | no |
-| `payment-service` | repo, same Dockerfile (optional for the demo) | no |
-| `notification-service` | repo, same Dockerfile (optional for the demo) | no |
+| `PostGIS` | template "PostGIS" (`postgis/postgis:17-3.5`) | no |
+| `backend` | repo, Dockerfile `infra/railway/backend.Dockerfile` | no |
 | `kong` | repo, Dockerfile `infra/railway/kong.Dockerfile` | **yes**, port 8000 |
 | `admin-web` | repo, Dockerfile `infra/railway/admin-web.Dockerfile` | **yes**, port 8080 |
 
+The service name `backend` matters: Kong reaches it at `backend.railway.internal`.
+
 ## Variables
 
-### Shared (Project → Settings → Shared Variables)
+### backend
 
 | Variable | Value |
 |---|---|
+| `RAILWAY_DOCKERFILE_PATH` | `infra/railway/backend.Dockerfile` |
+| `DATABASE_URL` | `${{PostGIS.DATABASE_URL}}` (the start script gives it to all seven services) |
 | `JWT_SECRET` | 64 random hex characters (`openssl rand -hex 32`); never commit it |
 | `NODE_ENV` | `production` |
-| `AUTH_TRANSITION` | `false` |
 
-### Every Node service
-
-| Variable | Value |
-|---|---|
-| `RAILWAY_DOCKERFILE_PATH` | `infra/docker/service.Dockerfile` |
-| `SERVICE` | the service's own name, e.g. `request-service` (used as the Docker build arg) |
-| `PORT` | its port: auth 4007, request 4001, matching 4002, bidding 4003, tracking 4004, payment 4005, notification 4006 |
-| `JWT_SECRET`, `NODE_ENV`, `AUTH_TRANSITION` | `${{shared.JWT_SECRET}}`, `${{shared.NODE_ENV}}`, `${{shared.AUTH_TRANSITION}}` |
-| `<NAME>_DB_URL` | `${{postgres.DATABASE_URL}}` (e.g. `REQUEST_DB_URL`, `AUTH_DB_URL`, `TRACKING_DB_URL`) |
-| `REQUEST_SERVICE_URL` … `AUTH_SERVICE_URL` | `http://<name>.railway.internal:<port>`, e.g. `http://request-service.railway.internal:4001` |
-
-Extra: `matching-service` → `OSRM_BASE_URL=https://router.project-osrm.org`;
-`bidding-service` → `BID_EXPIRY_MINUTES=15`; `notification-service` → `PUSH_PROVIDER=mock`.
+Optional: `OSRM_BASE_URL`, `BID_EXPIRY_MINUTES`, `PUSH_PROVIDER` (defaults: public OSRM, 15, mock).
 
 ### kong
 
 | Variable | Value |
 |---|---|
 | `RAILWAY_DOCKERFILE_PATH` | `infra/railway/kong.Dockerfile` |
+| `UPSTREAM_HOST` | `backend.railway.internal` |
 | `EXTRA_CORS_ORIGINS` | `'https://<admin-web domain>'` (with the single quotes) |
 
 ### admin-web
@@ -62,15 +47,21 @@ Extra: `matching-service` → `OSRM_BASE_URL=https://router.project-osrm.org`;
 | `RAILWAY_DOCKERFILE_PATH` | `infra/railway/admin-web.Dockerfile` |
 | `VITE_API_BASE_URL` | `https://<kong domain>` (no trailing slash) |
 
-After changing `EXTRA_CORS_ORIGINS` or `VITE_API_BASE_URL`, redeploy that service: both are used
-at build time.
+After changing `UPSTREAM_HOST`, `EXTRA_CORS_ORIGINS` or `VITE_API_BASE_URL`, redeploy that service:
+they are used at build time.
+
+## CI and CD
+
+- **CI:** GitHub Actions (`.github/workflows/ci.yml`) runs typecheck, test and build on every push.
+- **CD:** each Railway service auto-deploys from `main`. Turn on **Wait for CI** in each service's
+  settings so Railway deploys a commit only after the GitHub Actions workflow on it passes.
 
 ## First admin account
 
-In Railway, open `auth-service` → the service's shell (or a one-off command) and run:
+In Railway, open the `backend` service's shell and run:
 
 ```sh
-ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='12+ characters' node dist/seed-admin.js
+cd /app/auth-service && AUTH_DB_URL="$DATABASE_URL" ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='12+ characters' node dist/seed-admin.js
 ```
 
 ## Mobile apps
