@@ -5,7 +5,7 @@ import { NavLink, Route, Routes, useNavigate } from 'react-router';
 import { AdminAuthProvider, useAdminAuth } from './auth';
 import {
   Activity, ArrowRight, Bell, CarFront, CheckCircle2,
-  ChevronRight, ClipboardList, Clock3, Download,
+  ChevronLeft, ChevronRight, ClipboardList, Clock3, Download,
   LayoutDashboard, MapPin, Menu,
   Search, ShieldCheck, SlidersHorizontal, UsersRound,
   Wrench, X
@@ -638,10 +638,13 @@ function ProvidersPage() {
   );
 }
 
+const PAGE_SIZE = 10;
+
 function RequestsPage() {
   const { requests, loading, error } = useAdminData();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('All');
+  const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const [bidSort, setBidSort] = useState<'price' | 'eta'>('price');
@@ -701,6 +704,11 @@ function RequestsPage() {
     link.click();
     URL.revokeObjectURL(url);
   }
+
+  // Show the filtered list 10 rows at a time. The CSV export still uses the whole filtered list.
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const firstRow = (page - 1) * PAGE_SIZE;
+  const pageRows = filtered.slice(firstRow, firstRow + PAGE_SIZE);
 
   const selectedRequest =
     requests.find(request => request.id === selectedId) ?? null;
@@ -820,7 +828,7 @@ function RequestsPage() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map(request => (
+                {pageRows.map(request => (
                   <tr
                     key={request.id}
                     className={`rf-clickable-row ${
@@ -863,7 +871,31 @@ function RequestsPage() {
             </div>
           )}
 
-          <div className="rf-table-footer">Showing {filtered.length} of {requests.length} backend requests</div>
+          <div className="rf-table-footer">
+            <span>
+              Showing {filtered.length === 0 ? 0 : firstRow + 1}–{firstRow + pageRows.length} of {filtered.length} matching
+              ({requests.length} backend requests)
+            </span>
+            <div className="rf-pagination">
+              <button
+                type="button"
+                onClick={() => setPage(page - 1)}
+                disabled={page <= 1}
+                aria-label="Previous page"
+              >
+                <ChevronLeft size={16} /> Prev
+              </button>
+              <span aria-live="polite">Page {page} of {pageCount}</span>
+              <button
+                type="button"
+                onClick={() => setPage(page + 1)}
+                disabled={page >= pageCount}
+                aria-label="Next page"
+              >
+                Next <ChevronRight size={16} />
+              </button>
+            </div>
+          </div>
         </section>
 
         {selectedRequest && (
