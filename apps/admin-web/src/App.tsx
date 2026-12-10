@@ -318,6 +318,17 @@ function DashboardPage() {
   const requestsToday = requests.filter(request => new Date(request.createdAtIso).toDateString() === today).length;
   const activeJobs = requests.filter(request => ACTIVE_JOB_STATUSES.includes(request.status)).length;
 
+  // How many requests are in each status. Statuses with no requests are left out; biggest first.
+  const statusCounts = useMemo(() => {
+    const counts = new Map<RequestStatus, number>();
+    for (const request of requests) {
+      counts.set(request.status, (counts.get(request.status) ?? 0) + 1);
+    }
+    return [...counts.entries()]
+      .map(([status, count]) => ({ status, count }))
+      .sort((a, b) => b.count - a.count || a.status.localeCompare(b.status));
+  }, [requests]);
+
   return (
     <>
       <PageHeading
@@ -468,40 +479,29 @@ function DashboardPage() {
         <section className="rf-panel rf-summary-panel">
           <div className="rf-panel-head">
             <div>
-              <h2>Request Progress</h2>
-              <p>Current MVP status distribution</p>
+              <h2>Requests by status</h2>
+              <p>Share of all {requests.length} requests in each status</p>
             </div>
           </div>
 
-          {([
-            ['Created', 'Created'],
-            ['Open for bids', 'Open for bids'],
-            ['Booked', 'Booked'],
-            ['Cancelled', 'Cancelled']
-          ] as [RequestStatus, string][]).map(([status, label]) => {
-            const count = requests.filter(
-              request => request.status === status
-            ).length;
-
-            return (
-              <div className="rf-progress-item" key={status}>
-                <div className="rf-progress-label">
-                  <span>{label}</span>
-                  <strong>{count}</strong>
-                </div>
-                <div className="rf-progress-track">
-                  <div
-                    className={`rf-progress-bar ${
-                      status === 'Booked' ? 'is-selected' : ''
-                    }`}
-                    style={{
-                      width: `${requests.length ? (count / requests.length) * 100 : 0}%`
-                    }}
-                  />
-                </div>
+          {statusCounts.map(({ status, count }) => (
+            <div className="rf-progress-item" key={status}>
+              <div className="rf-progress-label">
+                <span>{status}</span>
+                <strong>{count}</strong>
               </div>
-            );
-          })}
+              <div className="rf-progress-track">
+                <div
+                  className={`rf-progress-bar ${statusTone(status)}`}
+                  style={{ width: `${(count / requests.length) * 100}%` }}
+                />
+              </div>
+            </div>
+          ))}
+
+          {!loading && !error && statusCounts.length === 0 && (
+            <div className="rf-empty">No requests yet.</div>
+          )}
         </section>
 
         <section className="rf-panel rf-summary-panel">
