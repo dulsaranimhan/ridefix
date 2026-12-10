@@ -707,7 +707,9 @@ function RequestsPage() {
 
   // Show the filtered list 10 rows at a time. The CSV export still uses the whole filtered list.
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const firstRow = (page - 1) * PAGE_SIZE;
+  // If the list shrinks (e.g. requests were cancelled), never stay on a page that no longer exists.
+  const currentPage = Math.min(page, pageCount);
+  const firstRow = (currentPage - 1) * PAGE_SIZE;
   const pageRows = filtered.slice(firstRow, firstRow + PAGE_SIZE);
 
   const selectedRequest =
@@ -777,7 +779,10 @@ function RequestsPage() {
               <Search size={18} />
               <input
                 value={query}
-                onChange={event => setQuery(event.target.value)}
+                onChange={event => {
+                  setQuery(event.target.value);
+                  setPage(1);
+                }}
                 placeholder="Search request ID, driver ID, location..."
                 aria-label="Search requests"
               />
@@ -788,7 +793,10 @@ function RequestsPage() {
               <select
                 aria-label="Filter by status"
                 value={filter}
-                onChange={event => setFilter(event.target.value)}
+                onChange={event => {
+                  setFilter(event.target.value);
+                  setPage(1);
+                }}
               >
                 <option value="All">All statuses</option>
                 <option value="Created">Created</option>
@@ -879,17 +887,17 @@ function RequestsPage() {
             <div className="rf-pagination">
               <button
                 type="button"
-                onClick={() => setPage(page - 1)}
-                disabled={page <= 1}
+                onClick={() => setPage(currentPage - 1)}
+                disabled={currentPage <= 1}
                 aria-label="Previous page"
               >
                 <ChevronLeft size={16} /> Prev
               </button>
-              <span aria-live="polite">Page {page} of {pageCount}</span>
+              <span aria-live="polite">Page {currentPage} of {pageCount}</span>
               <button
                 type="button"
-                onClick={() => setPage(page + 1)}
-                disabled={page >= pageCount}
+                onClick={() => setPage(currentPage + 1)}
+                disabled={currentPage >= pageCount}
                 aria-label="Next page"
               >
                 Next <ChevronRight size={16} />
