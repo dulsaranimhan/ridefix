@@ -10,6 +10,7 @@ interface AuthState {
   login(input: { email: string; password: string }): Promise<void>;
   register(input: { email: string; password: string; fullName: string }): Promise<void>;
   logout(): Promise<void>;
+  updateProfile(input: { fullName: string; phone: string }): Promise<void>;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -54,9 +55,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
+  const updateProfile = useCallback(async (input: { fullName: string; phone: string }) => {
+    setUser(await authClient.updateProfile(input));
+  }, []);
+
   const value = useMemo(
-    () => ({ user, loading, login, register, logout }),
-    [user, loading, login, register, logout],
+    () => ({ user, loading, login, register, logout, updateProfile }),
+    [user, loading, login, register, logout, updateProfile],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

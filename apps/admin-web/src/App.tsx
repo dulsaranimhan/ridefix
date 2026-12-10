@@ -3,11 +3,13 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { NavLink, Route, Routes, useNavigate } from 'react-router';
 import { AdminAuthProvider, useAdminAuth } from './auth';
+import { ProviderApprovalsPage } from './pages/ProviderApprovalsPage';
+import { UsersPage } from './pages/UsersPage';
 import {
-  Activity, ArrowRight, Bell, CarFront, CheckCircle2,
+  Activity, ArrowRight, BadgeCheck, Bell, CarFront, CheckCircle2,
   ChevronRight, ClipboardList, Clock3, Download,
   LayoutDashboard, MapPin, Menu,
-  Search, ShieldCheck, SlidersHorizontal, UsersRound,
+  Search, ShieldCheck, SlidersHorizontal, UserCog, UsersRound,
   Wrench, X
 } from 'lucide-react';
 
@@ -198,6 +200,16 @@ function AppShell() {
       to: '/providers',
       label: 'Providers',
       icon: <UsersRound size={19} />
+    },
+    {
+      to: '/provider-approvals',
+      label: 'Provider approvals',
+      icon: <BadgeCheck size={19} />
+    },
+    {
+      to: '/users',
+      label: 'Users',
+      icon: <UserCog size={19} />
     }
   ];
 
@@ -290,6 +302,8 @@ function AppShell() {
             <Route path="/" element={<DashboardPage />} />
             <Route path="/requests" element={<RequestsPage />} />
             <Route path="/providers" element={<ProvidersPage />} />
+            <Route path="/provider-approvals" element={<ProviderApprovalsPage />} />
+            <Route path="/users" element={<UsersPage />} />
             <Route path="/bookings" element={<RequestsPage />} />
             <Route path="*" element={<DashboardPage />} />
           </Routes>

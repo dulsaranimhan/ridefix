@@ -19,7 +19,7 @@ interface AdminSession {
 interface AdminAuth {
   user: AdminUser;
   /** fetch() with the admin token. A 401 signs the admin out. */
-  apiFetch(path: string): Promise<Response>;
+  apiFetch(path: string, init?: RequestInit): Promise<Response>;
   logout(): void;
 }
 
@@ -51,10 +51,11 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const apiFetch = useCallback(
-    async (path: string) => {
-      const response = await fetch(`${API_BASE}${path}`, {
-        headers: session ? { Authorization: `Bearer ${session.token}` } : {},
-      });
+    async (path: string, init: RequestInit = {}) => {
+      const headers = new Headers(init.headers);
+      if (session) headers.set('Authorization', `Bearer ${session.token}`);
+      if (init.body !== undefined) headers.set('Content-Type', 'application/json');
+      const response = await fetch(`${API_BASE}${path}`, { ...init, headers });
       if (response.status === 401) logout();
       return response;
     },

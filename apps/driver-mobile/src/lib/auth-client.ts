@@ -6,6 +6,7 @@ export interface AuthUser {
   id: string;
   email: string;
   fullName: string;
+  phone?: string | null;
   role: 'driver' | 'provider' | 'admin';
   status: 'active' | 'blocked';
   createdAt: string;
@@ -54,6 +55,23 @@ export async function login(input: { email: string; password: string }): Promise
 export async function logout(): Promise<void> {
   setAuthToken(null);
   await AsyncStorage.multiRemove([TOKEN_KEY, USER_KEY]);
+}
+
+/** Saves a new name and phone number (an empty phone clears it). */
+export async function updateProfile(input: { fullName: string; phone: string }): Promise<AuthUser> {
+  const { user } = await requestApi<{ user: AuthUser }>('/auth/me', {
+    method: 'PATCH',
+    body: JSON.stringify({ fullName: input.fullName, phone: input.phone || null }),
+  });
+  await AsyncStorage.setItem(USER_KEY, JSON.stringify(user));
+  return user;
+}
+
+export async function changePassword(input: {
+  currentPassword: string;
+  newPassword: string;
+}): Promise<void> {
+  await requestApi<void>('/auth/me/password', { method: 'POST', body: JSON.stringify(input) });
 }
 
 /**
