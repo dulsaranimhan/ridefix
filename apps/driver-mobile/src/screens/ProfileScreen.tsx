@@ -17,6 +17,7 @@ import { Card, ErrorText, Muted } from '../components/Screen';
 import { TextField } from '../components/parts';
 import { useDriverData } from '../lib/driver-data';
 import { ui } from '../theme';
+import { EditProfileScreen } from './EditProfileScreen';
 import { RequestHistory } from './RequestHistory';
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -106,6 +107,11 @@ export function ProfileScreen() {
   const { user, displayName, vehicles, requests, signOut: endSession } = useDriverData();
   const [history, setHistory] = useState<'requests' | 'bookings' | null>(null);
   const [notice, setNotice] = useState('');
+  const [editing, setEditing] = useState(false);
+
+  if (editing) {
+    return <EditProfileScreen onBack={() => setEditing(false)} />;
+  }
 
   if (history) {
     return (
@@ -157,13 +163,11 @@ export function ProfileScreen() {
     {
       icon: 'user',
       title: 'Personal Details',
-      detail: 'Name and email',
-      onPress: () =>
-        setNotice(
-          `${displayName}\n${user?.email ?? ''}${
-            user?.createdAt ? `\nMember since ${new Date(user.createdAt).toLocaleDateString()}` : ''
-          }`,
-        ),
+      detail: 'Edit name, phone and password',
+      onPress: () => {
+        setNotice('');
+        setEditing(true);
+      },
     },
     {
       icon: 'settings',

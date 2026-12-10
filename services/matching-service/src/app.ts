@@ -2,6 +2,7 @@ import { createServiceApp, HttpError } from '@ridefix/service-kit';
 import { pool } from './db';
 import { listMatches, matchRequest } from './matches';
 import { findNearbyProviders, parseNearbyQuery } from './nearby';
+import { registerProfileRoutes } from './profiles';
 
 export const SERVICE_NAME = 'matching-service';
 
@@ -40,6 +41,8 @@ const ONLINE_FRESH_HOURS = 12;
 
 export function buildApp() {
   return createServiceApp({ name: SERVICE_NAME }, (app) => {
+    registerProfileRoutes(app);
+
     // Provider IDs are unverified request data until JWT verification exists.
     app.get('/matching/providers/:providerId/availability', async (req, res) => {
       const providerId = requireProviderId(req.params.providerId);
