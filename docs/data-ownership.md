@@ -1,31 +1,30 @@
 # RideFix data ownership
 
-Every service owns its database and is the only service allowed to read or write that database's
-tables. These are domain boundaries, not proposed SQL schemas. The repository currently has a
-Request Service and Bidding Service migration; other services do not yet have domain schemas.
+Every service owns its tables and is the only service allowed to read or write them. All services
+share one PostgreSQL + PostGIS database (`ridefix_db`); each service applies its own migrations from
+its `migrations/` folder on start. Data owned by another service is fetched over HTTP.
 
-| Service              | Responsibility in the current architecture              | Current implementation state                                                                                     |
-| -------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Request Service      | Requests and their lifecycle status                     | Request table and status-transition helper exist. Authentication and ownership enforcement are pending.          |
-| Matching Service     | Provider availability, discovery, and matching          | Route lookup and `provider_availability` exist; provider discovery is not implemented.                           |
-| Bidding Service      | Bid offers and bid lifecycle                            | `bids` table and API exist. Authentication and verified ownership are pending.                                   |
-| Tracking Service     | Live location data for an active booking                | Socket.IO shell refuses connections until authorization exists; no location schema or API is implemented.        |
-| Payment Service      | Payment attempts, provider results, and payment history | Checkout and notification validation exist in fail-closed form; no payment schema or persistence is implemented. |
-| Notification Service | Notification rules, device tokens, and delivery state   | Service shell only; schema and API are not implemented.                                                          |
+| Service              | Tables (migrations)                                     | What it owns                                                    |
+| -------------------- | ------------------------------------------------------- | --------------------------------------------------------------- |
+| Auth Service         | `users` (001, 002)                                      | Accounts, roles, password hashes, phone, active / blocked state |
+| Request Service      | `requests`, `request_reviews`, `request_photos` (001-003) | Requests, status lifecycle, assigned provider, reviews, photos  |
+| Matching Service     | `provider_availability`, `request_matches`, `provider_profiles` (001-003) | Provider online state, profiles and approval, request matches  |
+| Bidding Service      | `bids` (001)                                            | Bids, bid status and expiry                                     |
+| Tracking Service     | `provider_locations` (000-001, PostGIS)                 | Last known provider location                                    |
+| Payment Service      | none yet                                                | Checkout and notification checks; no payment records yet        |
+| Notification Service | none yet                                                | Planned: device tokens and notification rules                   |
 
-## Boundaries and open ownership proposals
+## Decisions on the earlier gaps
 
-The following entities are not settled as accepted decisions. The linked proposals must not be used to
-create tables or code until the owners approve them.
+| Entity                                     | Owner                                                | Status                       |
+| ------------------------------------------ | ---------------------------------------------------- | ---------------------------- |
+| Provider profiles, availability, approval  | Matching Service                                     | Done                         |
+| Reviews and request photos                 | Request Service                                      | Done                         |
+| Block / unblock users                      | Auth Service (admin-only endpoints)                  | Done                         |
+| Identity and role claims                   | Auth Service JWT, verified by `service-kit`          | Done                         |
+| Driver vehicles                            | Request Service (vehicle text stored on the request) | Vehicle list planned         |
+| Disputes                                   | Request Service (`Disputed` status)                  | Dispute details planned      |
+| Payment records and receipts               | Payment Service                                      | Planned with online payments |
 
-| Entity or decision                                    | Current proposal or gap                                                                                                                                                 | Status                                               |
-| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| Driver vehicles                                       | Request Service ownership is proposed because a request selects a vehicle.                                                                                              | Proposal in `open-questions.md`; no schema.          |
-| Disputes and reviews                                  | Request Service ownership is proposed because they are tied to request completion.                                                                                      | Proposal in `open-questions.md`; no schema.          |
-| Provider profiles, offered services, and availability | Matching Service ownership is proposed.                                                                                                                                 | Proposal in `open-questions.md`; no schema.          |
-| Request photos                                        | Object storage is proposed; Request Service would store references only.                                                                                                | Storage choice is open.                              |
-| Booking aggregate / payment order mapping             | No authoritative contract identifies a booking record, links a selected bid to an order, or supplies the payable amount to Payment Service.                             | Open; blocks safe checkout and booking confirmation. |
-| Identity and role claims                              | Supabase Auth is used for the MVP; role claims and server-side JWT verification are still undecided. Self-hosted migration is deferred until after Sprint 1 evaluation. | D2 selects Supabase for MVP; D19 remains open.       |
-
-A service may maintain a read-only copy of another service's data only after a specific synchronization
-contract is agreed. It must not query or write another service's database directly.
+A service may keep a read-only copy of another service's data only after a specific sync contract
+is agreed. It must not query or write another service's tables directly.
