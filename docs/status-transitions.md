@@ -1,24 +1,22 @@
 # Request status transitions
 
-The Request Service owns request status. The table below reflects `canTransitionRequestStatus` in the
-current source, not an end-to-end workflow guarantee. Authentication, authorized actors, and the
-service-to-service calls that trigger several transitions are not yet implemented.
+The Request Service owns request status. The table below matches `canTransitionRequestStatus` and
+the Request Service routes. Each route checks the caller's role and ownership from the JWT.
 
-| Current status   | Allowed next status                          | Notes                                                                                                             |
-| ---------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Created          | Matching, Cancelled                          | Matching is initiated by the workflow; current Request API does not expose that transition.                       |
-| Matching         | Open for bids, Cancelled, Expired            | Matching integration is not wired to the Request Service.                                                         |
-| Open for bids    | Awaiting payment, Booked, Cancelled, Expired | While payment is a placeholder, accepting a bid moves the request to Booked through `POST /requests/{id}/accept`. |
-| Awaiting payment | Cancelled, Expired                           | `Booked` is intentionally absent from the generic helper; payment confirmation integration is not implemented.    |
-| Booked           | On the way, Cancelled                        | Provider job-update workflow is not implemented.                                                                  |
-| On the way       | In progress, Cancelled                       | Provider job-update workflow is not implemented.                                                                  |
-| In progress      | Completed, Disputed                          | Completion and dispute APIs are not implemented.                                                                  |
-| Completed        | Disputed                                     | Dispute API is not implemented.                                                                                   |
-| Cancelled        | None                                         | Final state.                                                                                                      |
-| Expired          | None                                         | Final state.                                                                                                      |
-| Disputed         | None                                         | Final state.                                                                                                      |
+| Current status   | Allowed next status                          | How it happens in the MVP                                                                     |
+| ---------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Created          | Matching, Cancelled                          | Reserved. `POST /requests` saves a new request straight as Open for bids.                     |
+| Matching         | Open for bids, Cancelled, Expired            | Reserved. Matching runs during `POST /requests` (Request -> Matching over HTTP).              |
+| Open for bids    | Awaiting payment, Booked, Cancelled, Expired | The driver accepts a bid: `POST /requests/{id}/accept` books it and sets the provider.        |
+| Awaiting payment | Cancelled, Expired                           | Reserved for online payment. Cash payments skip this state.                                   |
+| Booked           | On the way, Cancelled                        | The assigned provider calls `PATCH /requests/{id}/status`.                                    |
+| On the way       | In progress, Cancelled                       | The assigned provider calls `PATCH /requests/{id}/status`.                                    |
+| In progress      | Completed, Disputed                          | The assigned provider marks it Completed; the driver can then leave a review.                 |
+| Completed        | Disputed                                     | Dispute handling is planned.                                                                  |
+| Cancelled        | None                                         | Final state. The driver cancels with `POST /requests/{id}/cancel` before work is In progress. |
+| Expired          | None                                         | Final state.                                                                                  |
+| Disputed         | None                                         | Final state.                                                                                  |
 
-The architecture says a request becomes `Booked` only after a verified payment notification. The
-Payment Service currently has no persistence or Request Service confirmation contract and therefore
-returns `503` for a valid notification instead of confirming a booking. Do not add an alternate
-transition path until that cross-service contract is approved and implemented idempotently.
+With online payment (planned), a request will become `Booked` only after the Payment Service
+verifies the payment provider's signed notification. Until then the driver pays the provider in
+cash and accepting a bid books the request directly.
