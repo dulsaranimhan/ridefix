@@ -33,15 +33,15 @@ Architecture reference: **RideFix_Architecture_Design.pdf**. Short summary:
                 PostgreSQL 17 + PostGIS (ridefix_db)
 ```
 
-| Service                | Port | Responsibility                                                                    |
-| ---------------------- | ---- | --------------------------------------------------------------------------------- |
-| `auth-service`         | 4007 | Accounts, bcrypt passwords, JWT login, profile edit, admin user management        |
-| `request-service`      | 4001 | Requests, status lifecycle, reviews, photos, admin request list                   |
-| `matching-service`     | 4002 | Provider availability and profiles, PostGIS nearby search, matches, OSRM routes   |
-| `bidding-service`      | 4003 | Bids, accept / reject / withdraw, bid expiry                                      |
-| `tracking-service`     | 4004 | Live provider location over Socket.IO, last known location (PostGIS)              |
-| `payment-service`      | 4005 | Checkout and signed-notification checks (sandbox); the MVP is paid in cash        |
-| `notification-service` | 4006 | Service shell for push notifications (planned)                                    |
+| Service                | Port | Responsibility                                                                  |
+| ---------------------- | ---- | ------------------------------------------------------------------------------- |
+| `auth-service`         | 4007 | Accounts, bcrypt passwords, JWT login, profile edit, admin user management      |
+| `request-service`      | 4001 | Requests, status lifecycle, reviews, photos, admin request list                 |
+| `matching-service`     | 4002 | Provider availability and profiles, PostGIS nearby search, matches, OSRM routes |
+| `bidding-service`      | 4003 | Bids, accept / reject / withdraw, bid expiry                                    |
+| `tracking-service`     | 4004 | Live provider location over Socket.IO, last known location (PostGIS)            |
+| `payment-service`      | 4005 | Checkout and signed-notification checks (sandbox); the MVP is paid in cash      |
+| `notification-service` | 4006 | Service shell for push notifications (planned)                                  |
 
 Main rules:
 
@@ -65,17 +65,17 @@ docs/        architecture, decisions, data ownership, status transitions, deploy
 
 ## Tech stack
 
-| Area      | Choice                                                                 |
-| --------- | ---------------------------------------------------------------------- |
-| Mobile    | Expo SDK, React Native, TypeScript, Leaflet map in a WebView           |
-| Admin web | React, Vite, React Router, lucide-react icons                          |
-| Gateway   | Kong 3.9 (DB-less, declarative `infra/kong/kong.yml`)                  |
-| Services  | Node.js 22, Express, TypeScript, Socket.IO (tracking)                  |
-| Database  | PostgreSQL 17 + PostGIS 3.5                                            |
-| Auth      | Own `auth-service`: bcrypt + JWT (HS256), checked by `service-kit`     |
-| Testing   | Jest + Supertest (services), Vitest (admin web)                        |
-| Tooling   | pnpm workspaces, Turborepo, Prettier, Docker Compose, GitHub Actions   |
-| Hosting   | Railway (backend, Kong, admin web, PostGIS), auto-deploy from `main`   |
+| Area      | Choice                                                               |
+| --------- | -------------------------------------------------------------------- |
+| Mobile    | Expo SDK, React Native, TypeScript, Leaflet map in a WebView         |
+| Admin web | React, Vite, React Router, lucide-react icons                        |
+| Gateway   | Kong 3.9 (DB-less, declarative `infra/kong/kong.yml`)                |
+| Services  | Node.js 22, Express, TypeScript, Socket.IO (tracking)                |
+| Database  | PostgreSQL 17 + PostGIS 3.5                                          |
+| Auth      | Own `auth-service`: bcrypt + JWT (HS256), checked by `service-kit`   |
+| Testing   | Jest + Supertest (services), Vitest (admin web)                      |
+| Tooling   | pnpm workspaces, Turborepo, Prettier, Docker Compose, GitHub Actions |
+| Hosting   | Railway (backend, Kong, admin web, PostGIS), auto-deploy from `main` |
 
 ## Getting started
 

@@ -52,35 +52,35 @@ send their own `driverId` or `providerId` as proof of identity. Admin web accept
 
 ## Driver app flow
 
-| Step                    | Call                                                         |
-| ----------------------- | ------------------------------------------------------------ |
-| Send a request          | `POST /requests` (Request Service matches nearby providers)  |
-| See offers              | `GET /bids?requestId=<uuid>`                                 |
-| Accept an offer         | `POST /bids/{id}/accept`                                     |
+| Step                    | Call                                                                 |
+| ----------------------- | -------------------------------------------------------------------- |
+| Send a request          | `POST /requests` (Request Service matches nearby providers)          |
+| See offers              | `GET /bids?requestId=<uuid>`                                         |
+| Accept an offer         | `POST /bids/{id}/accept`                                             |
 | Follow the provider     | Socket.IO on `/tracking` and `GET /tracking/providers/{id}/location` |
-| Cancel                  | `POST /requests/{id}/cancel`                                 |
-| Review after completion | `POST /requests/{id}/review`                                 |
-| History                 | `GET /requests`                                              |
+| Cancel                  | `POST /requests/{id}/cancel`                                         |
+| Review after completion | `POST /requests/{id}/review`                                         |
+| History                 | `GET /requests`                                                      |
 
 ## Provider app flow
 
-| Step                     | Call                                                         |
-| ------------------------ | ------------------------------------------------------------ |
-| Go online                | `PUT /matching/providers/{id}/availability`                  |
-| Share location           | Socket.IO location events on `/tracking`                     |
-| See nearby jobs          | `GET /matching/nearby`, `GET /requests/open`                 |
-| Send or withdraw a bid   | `POST /bids`, `POST /bids/{id}/withdraw`                     |
-| See won jobs             | `GET /requests/assigned`                                     |
-| Update the job status    | `PATCH /requests/{id}/status` (On the way, In progress, Completed) |
-| Edit profile             | `GET/PUT /matching/providers/{id}/profile`, `PATCH /auth/me` |
+| Step                   | Call                                                               |
+| ---------------------- | ------------------------------------------------------------------ |
+| Go online              | `PUT /matching/providers/{id}/availability`                        |
+| Share location         | Socket.IO location events on `/tracking`                           |
+| See nearby jobs        | `GET /matching/nearby`, `GET /requests/open`                       |
+| Send or withdraw a bid | `POST /bids`, `POST /bids/{id}/withdraw`                           |
+| See won jobs           | `GET /requests/assigned`                                           |
+| Update the job status  | `PATCH /requests/{id}/status` (On the way, In progress, Completed) |
+| Edit profile           | `GET/PUT /matching/providers/{id}/profile`, `PATCH /auth/me`       |
 
 ## Admin web
 
-| Page               | Call                                                                 |
-| ------------------ | -------------------------------------------------------------------- |
-| Dashboard, requests | `GET /requests/admin`, `GET /bids`, `GET /matching/stats`           |
-| Users              | `GET /auth/admin/users`, `PATCH /auth/admin/users/{id}/status`       |
-| Provider approvals | `GET /matching/admin/providers`, `PATCH /matching/admin/providers/{id}/approval` |
+| Page                | Call                                                                             |
+| ------------------- | -------------------------------------------------------------------------------- |
+| Dashboard, requests | `GET /requests/admin`, `GET /bids`, `GET /matching/stats`                        |
+| Users               | `GET /auth/admin/users`, `PATCH /auth/admin/users/{id}/status`                   |
+| Provider approvals  | `GET /matching/admin/providers`, `PATCH /matching/admin/providers/{id}/approval` |
 
 A browser app must be served from an origin in the Kong `cors` list in `infra/kong/kong.yml`
 (`http://localhost:5173`, `:8081`, `:8082`, plus `EXTRA_CORS_ORIGINS` on Railway). Native apps are
