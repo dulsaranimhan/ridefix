@@ -13,12 +13,22 @@ import {
   Activity, ArrowRight, BadgeCheck, Bell, CarFront, CheckCircle2,
   ChevronRight, ClipboardList, Clock3, Download,
   LayoutDashboard, MapPin, Menu,
-  Search, ShieldCheck, SlidersHorizontal, UserCog, UsersRound,
+  RefreshCw, Search, ShieldCheck, SlidersHorizontal, UserCog, UsersRound,
   Wrench, X
 } from 'lucide-react';
 
 const BID_STATUSES: BidStatus[] = ['Submitted', 'Accepted', 'Rejected', 'Expired', 'Withdrawn'];
-type AdminData = { requests: ServiceRequest[]; onlineProviders: number | null; loading: boolean; error: string; refresh: () => void };
+type AdminData = {
+  requests: ServiceRequest[];
+  onlineProviders: number | null;
+  loading: boolean;
+  /** True while any load is running, including the 5-second background refresh. */
+  refreshing: boolean;
+  error: string;
+  /** When the data last loaded successfully; null until the first success. */
+  lastUpdated: Date | null;
+  refresh: () => void;
+};
 const AdminDataContext = createContext<AdminData | null>(null);
 
 function useAdminData() {
@@ -31,12 +41,15 @@ function AdminDataProvider({ children }: { children: ReactNode }) {
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
   const [onlineProviders, setOnlineProviders] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [refreshToken, setRefreshToken] = useState(0);
   const { apiFetch } = useAdminAuth();
   useEffect(() => {
     let active = true;
     const load = async () => {
+      setRefreshing(true);
       try {
         const [requestsResponse, ...bidResponses] = await Promise.all([
           apiFetch('/requests/admin'),
@@ -49,7 +62,7 @@ function AdminDataProvider({ children }: { children: ReactNode }) {
           ...bidResponses.map((response) => response.json()),
         ]) as [{ requests: ApiRequest[] }, ...{ bids: ApiBid[] }[]];
         const bids = bidBodies.flatMap((body) => body.bids);
-        if (active) { setRequests(mapData(requestBody.requests, bids)); setError(''); }
+        if (active) { setRequests(mapData(requestBody.requests, bids)); setError(''); setLastUpdated(new Date()); }
         // Online providers come from Matching. If it is down, the rest of the dashboard still works.
         const stats = await apiFetch('/matching/stats')
           .then((response) => (response.ok ? (response.json() as Promise<{ onlineProviders: number }>) : null))
@@ -58,14 +71,17 @@ function AdminDataProvider({ children }: { children: ReactNode }) {
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : 'Could not load admin data.');
       } finally {
-        if (active) setLoading(false);
+        if (active) { setLoading(false); setRefreshing(false); }
       }
     };
     void load();
     const timer = window.setInterval(load, 5000);
     return () => { active = false; window.clearInterval(timer); };
   }, [refreshToken, apiFetch]);
-  const value = useMemo(() => ({ requests, onlineProviders, loading, error, refresh: () => setRefreshToken((value) => value + 1) }), [requests, onlineProviders, loading, error]);
+  const value = useMemo(
+    () => ({ requests, onlineProviders, loading, refreshing, error, lastUpdated, refresh: () => setRefreshToken((value) => value + 1) }),
+    [requests, onlineProviders, loading, refreshing, error, lastUpdated]
+  );
   return <AdminDataContext.Provider value={value}>{children}</AdminDataContext.Provider>;
 }
 
@@ -128,6 +144,9 @@ function PageHeading({
 function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false);
   const { user, logout } = useAdminAuth();
+  const { lastUpdated, refreshing, error, refresh } = useAdminData();
+  // 24-hour clock, e.g. 14:05:09.
+  const updatedAt = lastUpdated?.toLocaleTimeString('en-GB', { hour12: false }) ?? '–';
 
   const menu = [
     {
@@ -230,9 +249,19 @@ function AppShell() {
             <span className="rf-topbar-title">RideFix Operations</span>
           </div>
           <div className="rf-topbar-right">
-            <span className="rf-online">
-              <span /> Live data
+            <span className={`rf-updated ${error ? 'has-error' : ''}`} role="status">
+              {error ? `Update failed · last ${updatedAt}` : `Updated ${updatedAt}`}
             </span>
+            <button
+              type="button"
+              className="rf-icon-button rf-refresh-button"
+              aria-label="Refresh data"
+              title="Refresh data"
+              onClick={refresh}
+              disabled={refreshing}
+            >
+              <RefreshCw size={18} className={refreshing ? 'is-spinning' : ''} />
+            </button>
             <Bell size={19} />
             <span className="rf-avatar small" title={user.email}>
               {(user.fullName || user.email).charAt(0).toUpperCase()}
