@@ -7,7 +7,7 @@ import {
   Activity, ArrowRight, Bell, CarFront, CheckCircle2,
   ChevronRight, ClipboardList, Clock3, Download,
   LayoutDashboard, MapPin, Menu,
-  Search, ShieldCheck, SlidersHorizontal, UsersRound,
+  RefreshCw, Search, ShieldCheck, SlidersHorizontal, UsersRound,
   Wrench, X
 } from 'lucide-react';
 
@@ -198,6 +198,9 @@ function PageHeading({
 function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false);
   const { user, logout } = useAdminAuth();
+  const { lastUpdated, refreshing, error, refresh } = useAdminData();
+  // 24-hour clock, e.g. 14:05:09.
+  const updatedAt = lastUpdated?.toLocaleTimeString('en-GB', { hour12: false }) ?? '–';
 
   const menu = [
     {
@@ -290,9 +293,19 @@ function AppShell() {
             <span className="rf-topbar-title">RideFix Operations</span>
           </div>
           <div className="rf-topbar-right">
-            <span className="rf-online">
-              <span /> Live data
+            <span className={`rf-updated ${error ? 'has-error' : ''}`} role="status">
+              {error ? `Update failed · last ${updatedAt}` : `Updated ${updatedAt}`}
             </span>
+            <button
+              type="button"
+              className="rf-icon-button rf-refresh-button"
+              aria-label="Refresh data"
+              title="Refresh data"
+              onClick={refresh}
+              disabled={refreshing}
+            >
+              <RefreshCw size={18} className={refreshing ? 'is-spinning' : ''} />
+            </button>
             <Bell size={19} />
             <span className="rf-avatar small" title={user.email}>
               {(user.fullName || user.email).charAt(0).toUpperCase()}
