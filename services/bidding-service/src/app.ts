@@ -1,9 +1,4 @@
-import {
-  actingUserId,
-  createServiceApp,
-  currentUser,
-  HttpError,
-} from '@ridefix/service-kit';
+import { actingUserId, createServiceApp, currentUser, HttpError } from '@ridefix/service-kit';
 import type { Request, Response } from 'express';
 import { pool } from './db';
 import { bookRequest, getRequest, type RequestSummary } from './request-client';
@@ -227,7 +222,13 @@ export function buildApp() {
     // Payment is a placeholder for now, so accepting a bid books the request straight away.
     app.post('/bids/:id/accept', async (req: Request, res: Response) => {
       const id = requireUuid(req.params.id, 'invalid_bid_id', 'bid ID');
-      const driverId = actingUserId(req, 'driver', req.body?.driverId, 'driverId', 'invalid_driver_id');
+      const driverId = actingUserId(
+        req,
+        'driver',
+        req.body?.driverId,
+        'driverId',
+        'invalid_driver_id',
+      );
       const authorization = req.header('authorization');
 
       const client = await pool.connect();
@@ -278,7 +279,13 @@ export function buildApp() {
 
     app.post('/bids/:id/reject', async (req: Request, res: Response) => {
       const id = requireUuid(req.params.id, 'invalid_bid_id', 'bid ID');
-      const driverId = actingUserId(req, 'driver', req.body?.driverId, 'driverId', 'invalid_driver_id');
+      const driverId = actingUserId(
+        req,
+        'driver',
+        req.body?.driverId,
+        'driverId',
+        'invalid_driver_id',
+      );
 
       const existing = await pool.query(
         'SELECT request_id AS "requestId" FROM bids WHERE id = $1',

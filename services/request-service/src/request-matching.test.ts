@@ -62,7 +62,9 @@ describe('matching nearby providers to requests', () => {
   it('shows a signed-in provider only the requests matched to them', async () => {
     mockQuery.mockResolvedValueOnce({ rows: [] });
 
-    await request(buildApp()).get('/requests/open').set('Authorization', bearer(PROVIDER_ID, 'provider'));
+    await request(buildApp())
+      .get('/requests/open')
+      .set('Authorization', bearer(PROVIDER_ID, 'provider'));
 
     const [sql, params] = mockQuery.mock.calls[0];
     expect(sql).toContain('FROM request_matches m');
@@ -71,13 +73,17 @@ describe('matching nearby providers to requests', () => {
 
   it('filters by ?providerId when the Provider app has no token yet', async () => {
     mockQuery.mockResolvedValueOnce({ rows: [] });
-    await request(buildApp()).get(`/requests/open?providerId=${PROVIDER_ID}`).set('X-User-Role', 'provider');
+    await request(buildApp())
+      .get(`/requests/open?providerId=${PROVIDER_ID}`)
+      .set('X-User-Role', 'provider');
     expect(mockQuery.mock.calls[0][1]).toEqual([PROVIDER_ID]);
   });
 
   it('shows admins every open request', async () => {
     mockQuery.mockResolvedValueOnce({ rows: [] });
-    await request(buildApp()).get('/requests/open').set('Authorization', bearer(DRIVER_ID, 'admin'));
+    await request(buildApp())
+      .get('/requests/open')
+      .set('Authorization', bearer(DRIVER_ID, 'admin'));
     expect(mockQuery.mock.calls[0][1]).toEqual([null]);
   });
 

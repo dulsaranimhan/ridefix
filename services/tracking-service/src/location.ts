@@ -39,7 +39,8 @@ export function parseLocation(
   }
   if (!inRange(lat, -90, 90)) return { ok: false, error: 'invalid_lat' };
   if (!inRange(lng, -180, 180)) return { ok: false, error: 'invalid_lng' };
-  if (heading !== undefined && !inRange(heading, 0, 360)) return { ok: false, error: 'invalid_heading' };
+  if (heading !== undefined && !inRange(heading, 0, 360))
+    return { ok: false, error: 'invalid_heading' };
   if (speed !== undefined && !inRange(speed, 0, 100)) return { ok: false, error: 'invalid_speed' };
 
   return {

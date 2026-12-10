@@ -22,10 +22,9 @@ async function applyMigrations() {
   const files = (await readdir(migrationsDir)).filter((file) => file.endsWith('.sql')).sort();
 
   for (const filename of files) {
-    const existing = await pool.query(
-      'SELECT 1 FROM auth_schema_migrations WHERE filename = $1',
-      [filename],
-    );
+    const existing = await pool.query('SELECT 1 FROM auth_schema_migrations WHERE filename = $1', [
+      filename,
+    ]);
     if (existing.rowCount) continue;
 
     const client = await pool.connect();

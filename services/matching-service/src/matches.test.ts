@@ -51,8 +51,12 @@ describe('request matches', () => {
   });
 
   it('POST rejects a bad request ID or location', async () => {
-    const badId = await request(buildApp()).post('/matching/requests/nope/matches').send({ lat: 6.9, lng: 79.8 });
-    const badLat = await request(buildApp()).post(`/matching/requests/${REQUEST_ID}/matches`).send({ lng: 79.8 });
+    const badId = await request(buildApp())
+      .post('/matching/requests/nope/matches')
+      .send({ lat: 6.9, lng: 79.8 });
+    const badLat = await request(buildApp())
+      .post(`/matching/requests/${REQUEST_ID}/matches`)
+      .send({ lng: 79.8 });
     expect(badId.body.error.code).toBe('invalid_request_id');
     expect(badLat.body.error.code).toBe('invalid_coordinates');
     expect(mockQuery).not.toHaveBeenCalled();

@@ -36,8 +36,20 @@ describe('GET /matching/nearby', () => {
 
   it('returns providers from the query, nearest first as the database orders them', async () => {
     const providers = [
-      { providerId: 'a', lat: 6.93, lng: 79.85, distanceKm: 1.2, locationUpdatedAt: '2026-12-03T17:00:00.000Z' },
-      { providerId: 'b', lat: 6.9, lng: 79.88, distanceKm: 3.4, locationUpdatedAt: '2026-12-03T17:00:00.000Z' },
+      {
+        providerId: 'a',
+        lat: 6.93,
+        lng: 79.85,
+        distanceKm: 1.2,
+        locationUpdatedAt: '2026-12-03T17:00:00.000Z',
+      },
+      {
+        providerId: 'b',
+        lat: 6.9,
+        lng: 79.88,
+        distanceKm: 3.4,
+        locationUpdatedAt: '2026-12-03T17:00:00.000Z',
+      },
     ];
     mockQuery.mockResolvedValueOnce({ rows: providers });
 

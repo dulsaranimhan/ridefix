@@ -15,7 +15,12 @@ const PROVIDER_ID = '850e8400-e29b-41d4-a716-446655440000';
 const REQUEST_ID = '650e8400-e29b-41d4-a716-446655440000';
 
 function bearer(id: string, role: 'driver' | 'provider' | 'admin') {
-  const token = jwt.sign({ role }, JWT_SECRET, { algorithm: 'HS256', issuer: 'ridefix', subject: id, expiresIn: '1h' });
+  const token = jwt.sign({ role }, JWT_SECRET, {
+    algorithm: 'HS256',
+    issuer: 'ridefix',
+    subject: id,
+    expiresIn: '1h',
+  });
   return `Bearer ${token}`;
 }
 
@@ -37,7 +42,13 @@ describe('reviews', () => {
       .set('Authorization', bearer(DRIVER_ID, 'driver'))
       .send({ rating: 5, comment: 'Quick and friendly' });
     expect(res.status).toBe(201);
-    expect(mockQuery.mock.calls[1][1]).toEqual([REQUEST_ID, DRIVER_ID, PROVIDER_ID, 5, 'Quick and friendly']);
+    expect(mockQuery.mock.calls[1][1]).toEqual([
+      REQUEST_ID,
+      DRIVER_ID,
+      PROVIDER_ID,
+      5,
+      'Quick and friendly',
+    ]);
   });
 
   it('refuses a rating outside 1 to 5', async () => {
@@ -94,7 +105,9 @@ describe('photos', () => {
   });
 
   it('refuses a fourth photo', async () => {
-    mockQuery.mockResolvedValueOnce(owners('Open for bids')).mockResolvedValueOnce({ rows: [{ count: 3 }] });
+    mockQuery
+      .mockResolvedValueOnce(owners('Open for bids'))
+      .mockResolvedValueOnce({ rows: [{ count: 3 }] });
     const res = await request(buildApp())
       .post(`/requests/${REQUEST_ID}/photos`)
       .set('Authorization', bearer(DRIVER_ID, 'driver'))
@@ -105,7 +118,9 @@ describe('photos', () => {
 
   it('shows photos to a provider the request was matched to', async () => {
     mockQuery
-      .mockResolvedValueOnce({ rows: [{ driverId: DRIVER_ID, providerId: null, status: 'Open for bids' }] })
+      .mockResolvedValueOnce({
+        rows: [{ driverId: DRIVER_ID, providerId: null, status: 'Open for bids' }],
+      })
       .mockResolvedValueOnce({ rows: [{ '?column?': 1 }] })
       .mockResolvedValueOnce({ rows: [{ id: 'p1' }] });
     const res = await request(buildApp())
@@ -117,7 +132,9 @@ describe('photos', () => {
 
   it('hides photos from a provider who was not matched', async () => {
     mockQuery
-      .mockResolvedValueOnce({ rows: [{ driverId: DRIVER_ID, providerId: null, status: 'Open for bids' }] })
+      .mockResolvedValueOnce({
+        rows: [{ driverId: DRIVER_ID, providerId: null, status: 'Open for bids' }],
+      })
       .mockResolvedValueOnce({ rows: [] });
     const res = await request(buildApp())
       .get(`/requests/${REQUEST_ID}/photos`)

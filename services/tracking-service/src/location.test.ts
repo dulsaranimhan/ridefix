@@ -14,7 +14,13 @@ describe('parseLocation', () => {
   it('accepts a location without a requestId (online, no job yet)', () => {
     expect(parseLocation({ lat: 6.9271, lng: 79.8612 })).toEqual({
       ok: true,
-      value: { requestId: undefined, lat: 6.9271, lng: 79.8612, heading: undefined, speed: undefined },
+      value: {
+        requestId: undefined,
+        lat: 6.9271,
+        lng: 79.8612,
+        heading: undefined,
+        speed: undefined,
+      },
     });
   });
 

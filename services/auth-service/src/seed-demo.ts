@@ -34,7 +34,9 @@ async function seed(role: DemoRole) {
      RETURNING id`,
     [email, await bcrypt.hash(password, 10), fullName, role],
   );
-  console.log(result.rowCount ? `Demo ${role} created: ${email}` : `Account already exists: ${email}`);
+  console.log(
+    result.rowCount ? `Demo ${role} created: ${email}` : `Account already exists: ${email}`,
+  );
 }
 
 async function main() {
