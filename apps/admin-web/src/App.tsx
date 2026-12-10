@@ -125,21 +125,23 @@ const money = (value: number) =>
 
 function bidCount(requests: ServiceRequest[]) { return requests.reduce((total, request) => total + request.bids.length, 0); }
 
+// One colour group per status, shared by the status badges and the dashboard status bars.
+function statusTone(value: RequestStatus | BidStatus) {
+  return value === 'Accepted' || value === 'Booked'
+    ? 'success'
+    : value === 'Open for bids' || value === 'Submitted' || value === 'Awaiting payment'
+      ? 'purple'
+      : value === 'Cancelled' || value === 'Rejected'
+        ? 'danger'
+        : 'neutral';
+}
+
 function Status({
   value
 }: {
   value: RequestStatus | BidStatus;
 }) {
-  const color =
-    value === 'Accepted' || value === 'Booked'
-      ? 'success'
-      : value === 'Open for bids' || value === 'Submitted' || value === 'Awaiting payment'
-        ? 'purple'
-        : value === 'Cancelled' || value === 'Rejected'
-          ? 'danger'
-          : 'neutral';
-
-  return <span className={`rf-status ${color}`}>{value}</span>;
+  return <span className={`rf-status ${statusTone(value)}`}>{value}</span>;
 }
 
 function StatCard({
