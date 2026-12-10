@@ -7,4 +7,7 @@
 .git
 .env
 **/.env
-apps
+# Mobile apps are built with Expo, not Docker. admin-web stays in the
+# context because infra/railway/admin-web.Dockerfile builds it.
+apps/driver-mobile
+apps/provider-mobile
