@@ -63,6 +63,7 @@ interface DriverData {
   signIn(input: { email: string; password: string }): Promise<void>;
   signUp(input: { email: string; password: string; fullName: string }): Promise<void>;
   signOut(): Promise<void>;
+  updateProfile(input: { fullName: string; phone: string }): Promise<void>;
   displayName: string;
   requests: RideRequest[];
   activeRequest: RideRequest | null;
@@ -231,6 +232,10 @@ export function DriverDataProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     await auth.logout();
     setUser(null);
+  }, []);
+
+  const updateProfile = useCallback<DriverData['updateProfile']>(async (input) => {
+    setUser(await auth.updateProfile(input));
   }, []);
 
   useEffect(() => {
@@ -431,6 +436,7 @@ export function DriverDataProvider({ children }: { children: ReactNode }) {
     signIn,
     signUp,
     signOut,
+    updateProfile,
     displayName: user?.fullName ?? 'there',
     requests,
     activeRequest: requests.find((request) => ACTIVE_STATUSES.has(request.status)) ?? null,

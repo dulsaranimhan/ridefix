@@ -164,9 +164,25 @@ describe(`${SERVICE_NAME} GET /auth/me`, () => {
   });
 
   it.each([
-    ['signed with another secret', jwt.sign({ role: 'driver' }, 'x'.repeat(40), { issuer: 'ridefix', subject: USER_ID })],
-    ['from another issuer', jwt.sign({ role: 'driver' }, process.env.JWT_SECRET as string, { issuer: 'someone-else', subject: USER_ID })],
-    ['expired', jwt.sign({ role: 'driver' }, process.env.JWT_SECRET as string, { issuer: 'ridefix', subject: USER_ID, expiresIn: -10 })],
+    [
+      'signed with another secret',
+      jwt.sign({ role: 'driver' }, 'x'.repeat(40), { issuer: 'ridefix', subject: USER_ID }),
+    ],
+    [
+      'from another issuer',
+      jwt.sign({ role: 'driver' }, process.env.JWT_SECRET as string, {
+        issuer: 'someone-else',
+        subject: USER_ID,
+      }),
+    ],
+    [
+      'expired',
+      jwt.sign({ role: 'driver' }, process.env.JWT_SECRET as string, {
+        issuer: 'ridefix',
+        subject: USER_ID,
+        expiresIn: -10,
+      }),
+    ],
   ])('returns 401 for a token %s', async (_label, token) => {
     const res = await request(buildApp()).get('/auth/me').set('Authorization', `Bearer ${token}`);
 
@@ -181,6 +197,209 @@ describe(`${SERVICE_NAME} GET /auth/me`, () => {
     const res = await request(buildApp())
       .get('/auth/me')
       .set('Authorization', `Bearer ${signToken({ id: USER_ID, role: 'driver' })}`);
+
+    expect(res.status).toBe(403);
+  });
+});
+
+const ADMIN_ID = 'a50e8400-e29b-41d4-a716-446655440000';
+const admin = {
+  ...driver,
+  id: ADMIN_ID,
+  email: 'admin@ridefix.lk',
+  fullName: 'Admin',
+  role: 'admin',
+};
+const driverToken = () => `Bearer ${signToken({ id: USER_ID, role: 'driver' })}`;
+const adminToken = () => `Bearer ${signToken({ id: ADMIN_ID, role: 'admin' })}`;
+
+describe(`${SERVICE_NAME} PATCH /auth/me`, () => {
+  it('updates the name and phone of the signed-in user', async () => {
+    const updated = { ...driver, fullName: 'Kasun P', phone: '+94771234567' };
+    mockQuery.mockResolvedValueOnce({ rows: [{ ...driver, phone: null }] });
+    mockQuery.mockResolvedValueOnce({ rows: [updated] });
+
+    const res = await request(buildApp())
+      .patch('/auth/me')
+      .set('Authorization', driverToken())
+      .send({ fullName: ' Kasun P ', phone: '+94771234567' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.user).toEqual(updated);
+    expect(mockQuery.mock.calls[1]?.[1]).toEqual([USER_ID, 'Kasun P', '+94771234567']);
+  });
+
+  it('keeps fields that were not sent and clears phone with null', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [{ ...driver, phone: '+94771234567' }] });
+    mockQuery.mockResolvedValueOnce({ rows: [{ ...driver, phone: null }] });
+
+    const res = await request(buildApp())
+      .patch('/auth/me')
+      .set('Authorization', driverToken())
+      .send({ phone: null });
+
+    expect(res.status).toBe(200);
+    expect(mockQuery.mock.calls[1]?.[1]).toEqual([USER_ID, 'Kasun Perera', null]);
+  });
+
+  it('returns 400 for a bad phone number', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [driver] });
+
+    const res = await request(buildApp())
+      .patch('/auth/me')
+      .set('Authorization', driverToken())
+      .send({ phone: 'call me' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('invalid_phone');
+    expect(mockQuery).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns 401 without a token', async () => {
+    const res = await request(buildApp()).patch('/auth/me').send({ fullName: 'X' });
+    expect(res.status).toBe(401);
+  });
+});
+
+describe(`${SERVICE_NAME} POST /auth/me/password`, () => {
+  it('changes the password when the current one is right', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [driver] });
+    mockQuery.mockResolvedValueOnce({ rows: [{ passwordHash }] });
+    mockQuery.mockResolvedValueOnce({ rows: [] });
+
+    const res = await request(buildApp())
+      .post('/auth/me/password')
+      .set('Authorization', driverToken())
+      .send({ currentPassword: PASSWORD, newPassword: 'new-password-123' });
+
+    expect(res.status).toBe(204);
+    const [, values] = mockQuery.mock.calls[2] as [string, string[]];
+    expect(values[0]).toBe(USER_ID);
+    expect(await bcrypt.compare('new-password-123', values[1] as string)).toBe(true);
+  });
+
+  it('returns 401 when the current password is wrong', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [driver] });
+    mockQuery.mockResolvedValueOnce({ rows: [{ passwordHash }] });
+
+    const res = await request(buildApp())
+      .post('/auth/me/password')
+      .set('Authorization', driverToken())
+      .send({ currentPassword: 'wrong-password', newPassword: 'new-password-123' });
+
+    expect(res.status).toBe(401);
+    expect(mockQuery).toHaveBeenCalledTimes(2);
+  });
+
+  it('returns 400 for a too short new password', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [driver] });
+
+    const res = await request(buildApp())
+      .post('/auth/me/password')
+      .set('Authorization', driverToken())
+      .send({ currentPassword: PASSWORD, newPassword: 'short' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('invalid_password');
+  });
+});
+
+describe(`${SERVICE_NAME} GET /auth/admin/users`, () => {
+  it('lets an admin list users with filters', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [admin] });
+    mockQuery.mockResolvedValueOnce({ rows: [driver] });
+
+    const res = await request(buildApp())
+      .get('/auth/admin/users?role=driver&status=active&q=kasun&limit=10')
+      .set('Authorization', adminToken());
+
+    expect(res.status).toBe(200);
+    expect(res.body.users).toEqual([driver]);
+    const [sql, values] = mockQuery.mock.calls[1] as [string, unknown[]];
+    expect(values).toEqual(['driver', 'active', '%kasun%', 10]);
+    expect(sql).toContain('role = $1');
+    expect(sql).toContain('LIMIT $4');
+  });
+
+  it('returns 403 for a driver', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [driver] });
+
+    const res = await request(buildApp())
+      .get('/auth/admin/users')
+      .set('Authorization', driverToken());
+
+    expect(res.status).toBe(403);
+    expect(mockQuery).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns 400 for an unknown role filter', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [admin] });
+
+    const res = await request(buildApp())
+      .get('/auth/admin/users?role=boss')
+      .set('Authorization', adminToken());
+
+    expect(res.status).toBe(400);
+  });
+});
+
+describe(`${SERVICE_NAME} PATCH /auth/admin/users/:id/status`, () => {
+  it('lets an admin block a driver', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [admin] });
+    mockQuery.mockResolvedValueOnce({ rows: [{ ...driver, status: 'blocked' }] });
+
+    const res = await request(buildApp())
+      .patch(`/auth/admin/users/${USER_ID}/status`)
+      .set('Authorization', adminToken())
+      .send({ status: 'blocked' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.user.status).toBe('blocked');
+    expect(mockQuery.mock.calls[1]?.[1]).toEqual([USER_ID, 'blocked']);
+  });
+
+  it('returns 404 when the user is unknown or an admin', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [admin] });
+    mockQuery.mockResolvedValueOnce({ rows: [] });
+
+    const res = await request(buildApp())
+      .patch(`/auth/admin/users/${USER_ID}/status`)
+      .set('Authorization', adminToken())
+      .send({ status: 'blocked' });
+
+    expect(res.status).toBe(404);
+  });
+
+  it('refuses to block your own account', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [admin] });
+
+    const res = await request(buildApp())
+      .patch(`/auth/admin/users/${ADMIN_ID}/status`)
+      .set('Authorization', adminToken())
+      .send({ status: 'blocked' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('cannot_change_self');
+  });
+
+  it('returns 400 for an unknown status', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [admin] });
+
+    const res = await request(buildApp())
+      .patch(`/auth/admin/users/${USER_ID}/status`)
+      .set('Authorization', adminToken())
+      .send({ status: 'deleted' });
+
+    expect(res.status).toBe(400);
+  });
+
+  it('returns 403 for a provider', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [{ ...driver, role: 'provider' }] });
+
+    const res = await request(buildApp())
+      .patch(`/auth/admin/users/${USER_ID}/status`)
+      .set('Authorization', `Bearer ${signToken({ id: USER_ID, role: 'provider' })}`)
+      .send({ status: 'blocked' });
 
     expect(res.status).toBe(403);
   });

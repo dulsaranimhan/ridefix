@@ -471,7 +471,15 @@ button:disabled { cursor: not-allowed; opacity: .5; }
   background: var(--rf-orange);
   border-radius: 10px;
 }
-.rf-progress-bar.is-selected { background: var(--rf-green); }
+/* Bar colours match the status badges (.rf-status.success / purple / danger / neutral). */
+.rf-progress-bar.success { background: var(--rf-green); }
+.rf-progress-bar.purple { background: var(--rf-orange); }
+.rf-progress-bar.danger { background: #FF5A4E; }
+.rf-progress-bar.neutral { background: #8A90A0; }
+.rf-progress-bar { transition: width .4s ease; }
+@media (prefers-reduced-motion: reduce) {
+  .rf-progress-bar { transition: none; }
+}
 
 .rf-evidence-count {
   padding: 0 20px;
@@ -990,3 +998,27 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .rf-login-card input:focus { border-color: var(--rf-orange); outline: none; }
 .rf-login-card .rf-login-error { color: #FF5A4E; }
 .rf-logout { background: none; color: #E6E8EC; border: 1px solid var(--rf-border); border-radius: 999px; padding: 6px 10px; font-size: 12px; }
+
+/* Users and provider approvals */
+.rf-capitalize { text-transform: capitalize; }
+.rf-row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.rf-row-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border: 1px solid #34C77B;
+  border-radius: 6px;
+  background: var(--rf-green-soft);
+  color: #34C77B;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rf-row-button.danger {
+  border-color: #FF5A4E;
+  background: rgba(255, 90, 78, 0.14);
+  color: #FF5A4E;
+}
+.rf-row-button:disabled { opacity: .5; cursor: wait; }
+.rf-row-button:focus-visible { outline: 2px solid var(--rf-orange); outline-offset: 2px; }
