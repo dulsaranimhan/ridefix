@@ -43,7 +43,17 @@ type ServiceRequest = {
 type ApiRequest = { id: string; driverId: string; providerId: string | null; vehicleId: string | null; vehicleDescription: string | null; serviceType: string; problemDescription: string; locationLatitude: number; locationLongitude: number; locationAddress: string | null; status: RequestStatus; createdAt: string; updatedAt: string };
 type ApiBid = { id: string; requestId: string; providerId: string; providerName: string; priceLkr: number; etaMinutes: number; note: string | null; status: BidStatus; createdAt: string };
 const BID_STATUSES: BidStatus[] = ['Submitted', 'Accepted', 'Rejected', 'Expired', 'Withdrawn'];
-type AdminData = { requests: ServiceRequest[]; onlineProviders: number | null; loading: boolean; error: string; refresh: () => void };
+type AdminData = {
+  requests: ServiceRequest[];
+  onlineProviders: number | null;
+  loading: boolean;
+  /** True while any load is running, including the 5-second background refresh. */
+  refreshing: boolean;
+  error: string;
+  /** When the data last loaded successfully; null until the first success. */
+  lastUpdated: Date | null;
+  refresh: () => void;
+};
 const AdminDataContext = createContext<AdminData | null>(null);
 
 function useAdminData() {
@@ -82,12 +92,15 @@ function AdminDataProvider({ children }: { children: ReactNode }) {
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
   const [onlineProviders, setOnlineProviders] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [refreshToken, setRefreshToken] = useState(0);
   const { apiFetch } = useAdminAuth();
   useEffect(() => {
     let active = true;
     const load = async () => {
+      setRefreshing(true);
       try {
         const [requestsResponse, ...bidResponses] = await Promise.all([
           apiFetch('/requests/admin'),
@@ -100,7 +113,7 @@ function AdminDataProvider({ children }: { children: ReactNode }) {
           ...bidResponses.map((response) => response.json()),
         ]) as [{ requests: ApiRequest[] }, ...{ bids: ApiBid[] }[]];
         const bids = bidBodies.flatMap((body) => body.bids);
-        if (active) { setRequests(mapData(requestBody.requests, bids)); setError(''); }
+        if (active) { setRequests(mapData(requestBody.requests, bids)); setError(''); setLastUpdated(new Date()); }
         // Online providers come from Matching. If it is down, the rest of the dashboard still works.
         const stats = await apiFetch('/matching/stats')
           .then((response) => (response.ok ? (response.json() as Promise<{ onlineProviders: number }>) : null))
@@ -109,14 +122,17 @@ function AdminDataProvider({ children }: { children: ReactNode }) {
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : 'Could not load admin data.');
       } finally {
-        if (active) setLoading(false);
+        if (active) { setLoading(false); setRefreshing(false); }
       }
     };
     void load();
     const timer = window.setInterval(load, 5000);
     return () => { active = false; window.clearInterval(timer); };
   }, [refreshToken, apiFetch]);
-  const value = useMemo(() => ({ requests, onlineProviders, loading, error, refresh: () => setRefreshToken((value) => value + 1) }), [requests, onlineProviders, loading, error]);
+  const value = useMemo(
+    () => ({ requests, onlineProviders, loading, refreshing, error, lastUpdated, refresh: () => setRefreshToken((value) => value + 1) }),
+    [requests, onlineProviders, loading, refreshing, error, lastUpdated]
+  );
   return <AdminDataContext.Provider value={value}>{children}</AdminDataContext.Provider>;
 }
 
