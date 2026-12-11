@@ -143,7 +143,7 @@ Service tests use in-memory fakes, so they need no database.
 - `JWT_SECRET`, database passwords and payment secrets never go into a mobile or web app.
 - Passwords are hashed with bcrypt; blocked users cannot sign in.
 - Live location is shared only between the driver and provider of an active booking.
-
+sprint 2 ci demo
 ## Docs
 
 - [Architecture summary](docs/architecture.md)
